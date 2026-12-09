@@ -153,7 +153,8 @@ class GlobeFragment : LogbookFragment() {
             )
         }
 
-        val accent = MaterialColors.getColor(view, com.google.android.material.R.attr.colorPrimary)
+        // Routenbögen in der Akzentfarbe des aktiven Schemas (bei LH #FF996800).
+        val accent = AirlineSchemes.accentColor(view.context)
         binding.globeView.setColors(accent)
         // Dreilettercode-Badges (Abflug- und Zielorte) wie in der Dashboard-
         // Kachel in der Primärfarbe des aktiven Schemas füllen.

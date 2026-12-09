@@ -486,10 +486,16 @@ class BottomTabBar @JvmOverloads constructor(
 
     private fun refreshColors() {
         background = attr(com.google.android.material.R.attr.colorSurfaceContainer)
-        pillColor = attr(com.google.android.material.R.attr.colorPrimaryContainer)
-        iconActiveColor = attr(com.google.android.material.R.attr.colorOnPrimaryContainer)
+        // Indikator-Pill in der Akzentfarbe des aktiven Farbschemas
+        // ([AirlineSchemes.accentColor]: bei LH #FFAD00); Icon und
+        // Beschriftung in der passenden Kontrastfarbe (bei LH Weiss wie auf
+        // der Bordkarte, sonst Schwarz/Weiss nach Kontrast).
+        val accent = AirlineSchemes.accentColor(context)
+        pillColor = accent
+        val onAccent = BoardingPassLogic.textColorFor(Settings.getAccentColor(context), accent)
+        iconActiveColor = onAccent
         iconInactiveColor = attr(com.google.android.material.R.attr.colorOnSurfaceVariant)
-        labelActiveColor = attr(com.google.android.material.R.attr.colorOnPrimaryContainer)
+        labelActiveColor = onAccent
     }
 
     private fun attr(key: Int): Int =

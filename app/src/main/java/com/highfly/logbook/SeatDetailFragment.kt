@@ -4,16 +4,18 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.navigation.fragment.findNavController
 import com.highfly.logbook.databinding.FragmentSeatDetailBinding
 
 /**
- * Detailseite der Kachel "Sitzplatz": Schema eines Flugzeugs von oben mit
- * einer Heatmap der erfassten Sitzplätze. Die Kabineneinteilung (Reihen,
- * Klassenabschnitte, Sitzbuchstaben) richtet sich nach dem häufigsten
- * Flugzeugtyp unter den Einträgen mit Sitzplatz ([AircraftLayout]).
+ * Detailseite der Kachel "Sitzplatz": die erfassten Sitzplätze nach Position
+ * gruppiert – Fenster, Mittelsitz und Gang als eigene Zeilen mit Icon links
+ * und Anzahl rechts. Welches Kabinenlayout (3+3, 3+4+3) für die Einordnung
+ * gilt, richtet sich nach dem häufigsten Flugzeugtyp unter den Einträgen mit
+ * Sitzplatz ([AircraftLayout]).
  *
  * Grundlage sind dieselben Einträge wie die Kachel: der Flugart-Filter gilt,
  * der Zeitraum-Filter des Dashboards nicht. Ausgewertet werden nur Einträge
@@ -69,7 +71,7 @@ class SeatDetailFragment : LogbookFragment() {
         }.start()
     }
 
-    /** Baut Heatmap und Kennzahlen aus der Auswertung. */
+    /** Baut die drei Positions-Zeilen und die Kennzahlen aus der Auswertung. */
     private fun render(summary: SeatStats.Summary, layout: AircraftLayout.Layout) {
         // Untertitel: Anzahl der erfassten Sitzplätze und Flugzeugtyp
         val typeInfo = if (layout !== AircraftLayout.DEFAULT) {
@@ -85,19 +87,22 @@ class SeatDetailFragment : LogbookFragment() {
         }
 
         if (summary.total == 0) {
-            binding.seatHeatmap.visibility = View.GONE
+            binding.cardSeatPositions.visibility = View.GONE
             binding.cardSeatStats.visibility = View.GONE
             binding.tvSeatEmpty.visibility = View.VISIBLE
             return
         }
 
         binding.tvSeatEmpty.visibility = View.GONE
-        binding.seatHeatmap.visibility = View.VISIBLE
+        binding.cardSeatPositions.visibility = View.VISIBLE
         binding.cardSeatStats.visibility = View.VISIBLE
 
-        // Layout und Heatmap setzen
-        binding.seatHeatmap.setLayout(layout)
-        binding.seatHeatmap.setHeatmap(summary.seatHeat)
+        // Die drei Positionen untereinander: Icon links, Anzahl rechts.
+        val positions = binding.seatPositionsContainer
+        positions.removeAllViews()
+        addPositionRow(positions, R.drawable.ic_seat_window, R.string.seat_position_window, summary.windowCount)
+        addPositionRow(positions, R.drawable.ic_seat_middle, R.string.seat_position_middle, summary.middleCount)
+        addPositionRow(positions, R.drawable.ic_seat_aisle, R.string.seat_position_aisle, summary.aisleCount)
 
         // Kennzahlen aufbauen
         val container = binding.seatStatsContainer
@@ -141,6 +146,21 @@ class SeatDetailFragment : LogbookFragment() {
         val row = LayoutInflater.from(ctx).inflate(R.layout.item_airport_fact, container, false)
         row.findViewById<TextView>(R.id.tv_fact_label).text = label
         row.findViewById<TextView>(R.id.tv_fact_value).text = value
+        container.addView(row)
+    }
+
+    /** Fügt eine Positions-Zeile hinzu: Icon links, Beschriftung, Anzahl rechts. */
+    private fun addPositionRow(
+        container: LinearLayout,
+        iconRes: Int,
+        labelRes: Int,
+        count: Int
+    ) {
+        val ctx = requireContext()
+        val row = LayoutInflater.from(ctx).inflate(R.layout.item_seat_position, container, false)
+        row.findViewById<ImageView>(R.id.iv_seat_position_icon).setImageResource(iconRes)
+        row.findViewById<TextView>(R.id.tv_seat_position_label).setText(labelRes)
+        row.findViewById<TextView>(R.id.tv_seat_position_count).text = count.toString()
         container.addView(row)
     }
 }

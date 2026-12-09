@@ -217,9 +217,8 @@ class WorldMapFragment : LogbookFragment() {
             )
         }
 
-        routeColor = MaterialColors.getColor(
-            view, com.google.android.material.R.attr.colorPrimary
-        )
+        // Flugrouten in der Akzentfarbe des aktiven Schemas (bei LH #FF996800).
+        routeColor = AirlineSchemes.accentColor(view.context)
         labelColor = MaterialColors.getColor(
             view, com.google.android.material.R.attr.colorOnSurfaceVariant
         )
@@ -556,7 +555,9 @@ class WorldMapFragment : LogbookFragment() {
             AirportOverlay(
                 airports,
                 connections,
-                routeColor,
+                // Dreilettercode-Badges in der Primärfarbe des Schemas (wie auf
+                // der Weltkugel), die Routen darüber in der Akzentfarbe.
+                AirlineSchemes.primaryColor(mv.context),
                 labelColor,
                 selected,
                 reached,

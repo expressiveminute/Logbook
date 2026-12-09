@@ -867,7 +867,7 @@ class TravelBuddyDetailFragment : LogbookFragment() {
             row.ivBuddy.visibility = View.GONE
             row.tvBuddy.visibility = View.GONE
             // Kommentar des Flugs rechts in der Zeile, falls vorhanden
-            row.bindTimelineComment(entry.comment, showBuddy = false)
+            row.bindTimelineComment(entry.comment)
 
             if (index == sortedEntries.lastIndex) {
                 (row.root.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin = 0

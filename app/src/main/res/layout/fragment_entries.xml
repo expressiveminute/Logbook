@@ -154,5 +154,35 @@
             android:padding="16dp"
             android:textSize="16sp"
             android:visibility="gone" />
+
+        <!-- Vertikale Scrollleiste am rechten Rand über die volle Höhe der
+             Liste: nur der runde, ziehbare Griff (Thumb) ohne Schiene dahinter,
+             der die Scroll-Position spiegelt (siehe FastScrollBar). Seine Mitte
+             liegt auf dem rechten Kachelrand der Eintraege (Liste hat 16dp
+             Seiten-Padding, Thumb ist 14dp breit in der 24dp-Leiste ->
+             marginEnd 4dp). Er erscheint erst beim Scrollen (schiebt sich von
+             rechts herein) und faehrt nach einer Scroll-Pause wieder nach
+             rechts aus dem Bild. Wird bei nicht scrollbarer Liste ausgeblendet. -->
+        <com.highfly.logbook.FastScrollBar
+            android:id="@+id/fast_scroll_bar"
+            android:layout_width="24dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="end"
+            android:layout_marginEnd="4dp"
+            android:clipChildren="false"
+            android:visibility="gone" />
+
+        <!-- Plus-Knopf wie auf dem Dashboard: auch von hier aus einen neuen
+             Flug anlegen. Schwebt über der Navigationsleiste (Margin siehe
+             EntriesFragment). -->
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/fab_add_entry"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="16dp"
+            android:layout_marginBottom="16dp"
+            android:contentDescription="@string/fab_add"
+            app:srcCompat="@drawable/ic_add" />
     </FrameLayout>
 </LinearLayout>

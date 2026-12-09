@@ -804,13 +804,14 @@ class TileDetailFragment : LogbookFragment(), BackPressAware {
 
     /**
      * Detailseite einer Flugstrecke, wie sie ein Klick auf einen Balken der
-     * Kachel "Flugrouten" öffnet. Der Streckenschlüssel ("FRA-JFK") geht
-     * unverändert mit, dazu die gerade gewählte Sortierung, damit der Listenplatz
-     * oben zur Rangliste passt, aus der die Seite geöffnet wurde.
+     * Kachel "Flugrouten" öffnet. Der Streckenschlüssel geht kanonisch mit
+     * ([ChartData.canonicalRouteKey]): "FRA-JFK" und "JFK-FRA" (auch der
+     * zusammengefasste Balken "FRA-JFK-FRA") öffnen genau dieselbe Seite,
+     * die Homebase steht dabei vorn, wenn sie zur Strecke gehört.
      */
     private fun openFlightRouteDetail(label: String?) {
-        val route = label?.trim()
-        if (route.isNullOrBlank()) return
+        val route = ChartData.canonicalRouteKey(label, Homebase.current)
+        if (route.isBlank()) return
         findNavController().navigate(
             R.id.action_tile_detail_to_flight_route_detail,
             bundleOf(FlightRouteDetailFragment.ARG_ROUTE to route)

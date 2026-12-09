@@ -177,10 +177,16 @@ class AirlinePhotosAssetTest {
 
     @Test
     fun eintraegePassenZumKatalog() {
-        // IATA-Code -> ICAO-Code aus dem Katalog (eine Zeile pro Feld).
-        val icaoByIata = Regex("\"iata\": \"([A-Z0-9]{2})\",\\n\"icao\": (?:\"([^\"]*)\"|null)")
+        // IATA-Code -> ICAO-Code aus dem Katalog (eine Zeile pro Feld). Wie in
+        // der App (AirlineCatalog.putIfAbsent) gewinnt bei mehreren Eintraegen
+        // zum selben Code der erste (kanonische), z. B. WK -> EDW (Edelweiss
+        // Air), nicht die Variante AFB (American Falcon).
+        val icaoByIata = mutableMapOf<String, String?>()
+        Regex("\"iata\": \"([A-Z0-9]{2})\",\\n\"icao\": (?:\"([^\"]*)\"|null)")
             .findAll(catalog.readText())
-            .associate { it.groupValues[1] to it.groupValues[2].takeIf { s -> s.isNotEmpty() } }
+            .forEach { m ->
+                icaoByIata.putIfAbsent(m.groupValues[1], m.groupValues[2].takeIf { s -> s.isNotEmpty() })
+            }
         assertTrue("Katalog ohne Einträge", icaoByIata.size > 900)
         for ((iata, entry) in entries()) {
             val catalogIcao = icaoByIata[iata]

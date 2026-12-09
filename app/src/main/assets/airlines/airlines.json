@@ -2648,6 +2648,12 @@
 },
 {
 "iata": "G3",
+"icao": "GLO",
+"name": "GOL Linhas Aéreas",
+"file": "liveries/GLO.webp"
+},
+{
+"iata": "G3",
 "icao": "CIX",
 "name": "City Connexion Airlines",
 "file": null
@@ -6047,6 +6053,12 @@
 "icao": "WEB",
 "name": "WebJet Linhas A",
 "file": null
+},
+{
+"iata": "WK",
+"icao": "EDW",
+"name": "Edelweiss Air",
+"file": "liveries/EDW.webp"
 },
 {
 "iata": "WK",

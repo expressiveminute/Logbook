@@ -130,8 +130,16 @@ class AddEntryFragment : LogbookFragment() {
     /** Ob [knownBuddyNames] schon geladen ist. */
     private var buddyNamesLoaded = false
 
-    /** Das gerade offene Vorschlags-Popup über einem Reisebuddy-Feld. */
+    /**
+     * Das gerade offene Vorschlags-Popup über einem Reisebuddy-Feld. Es wird
+     * beim Tippen nicht jedes Mal neu aufgebaut, sondern bleibt stehen und
+     * bekommt nur neue Zeilen und eine neue Höhe ([buddySuggestionsContent]),
+     * damit das Bild nicht bei jedem Zeichen flackert.
+     */
     private var buddySuggestionsPopup: PopupWindow? = null
+
+    /** Inhalts-Container des offenen Vorschlags-Popups (bleibt erhalten). */
+    private var buddySuggestionsContent: LinearLayout? = null
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -432,7 +440,6 @@ class AddEntryFragment : LogbookFragment() {
         binding.layoverHeader.setOnClickListener { binding.cbLayover.toggle() }
         binding.btnLayoverClear.setOnClickListener { binding.cbLayover.isChecked = false }
         setupLayoverHoursUnit(binding.etLayoverHours, binding.tvLayoverHoursUnit)
-        setupLayoverHoursUnit(binding.etHinflugLayoverHours, binding.tvHinflugLayoverHoursUnit)
         setupLayoverHoursQuickSelect()
     }
 
@@ -467,8 +474,9 @@ class AddEntryFragment : LogbookFragment() {
     }
 
     /**
-     * Bei aktivem Rückflug wandert die Layoverlaenge in die Spalte "Hinflug" -
-     * das Kästchen "Layover" steht beim Ankunftsfeld des Hinflugs.
+     * Das Laenge-Feld steht immer in der Layover-Kachel unter dem Ankunftsfeld -
+     * auch mit aktivem Rückflug, denn das Kästchen "Layover" steht ohnehin beim
+     * Ankunftsfeld des Hinflugs und das Panel bleibt dort sichtbar.
      */
     private fun updateLayoverHoursVisibility() {
         // Ob die Kachel dem Nutzer angeboten wird, haengt an der Panel-Sichtbarkeit
@@ -476,16 +484,14 @@ class AddEntryFragment : LogbookFragment() {
         // ja gerade ausgeblendet.
         val layoverVisible = binding.layoverPanel.visibility == View.VISIBLE
         val active = layoverVisible && binding.cbLayover.isChecked
-        // Ohne Rueckflug steht das Laenge-Feld in der Layover-Kachel unter der
-        // Beschriftung, mit Rueckflug in der Spalte des Hinflugs.
+        // Das Laenge-Feld steht in der Layover-Kachel unter der Beschriftung,
+        // egal ob ein Rückflug aktiv ist.
         binding.layoverHoursSection.visibility =
-            if (active && !returnActive) View.VISIBLE else View.GONE
+            if (active) View.VISIBLE else View.GONE
         // Die vier Vorschlags-Kacheln (14/24/48/72 h) stehen darunter in der
         // Kachel und oeffnen sich zusammen mit dem Laenge-Feld.
         binding.layoverHoursQuickSection.visibility =
-            if (active && !returnActive) View.VISIBLE else View.GONE
-        binding.tileHinflugLayoverHours.visibility =
-            if (active && returnActive) View.VISIBLE else View.GONE
+            if (active) View.VISIBLE else View.GONE
         // Ist das Layover-Kaestchen an, verbindet ein schmaler Strich (oben und
         // unten breiter, in der Kachel-Hintergrundfarbe) die Mitte des To-Felds
         // mit der Mitte des Layover-Panels. Der Strich fuellt den 8-dp-Spalt,
@@ -517,7 +523,6 @@ class AddEntryFragment : LogbookFragment() {
         // vorhandener Eintrag beim Speichern unveraendert bleibt.
         if (layoverVisible && !binding.cbLayover.isChecked) {
             binding.etLayoverHours.text?.clear()
-            binding.etHinflugLayoverHours.text?.clear()
             autoLayoverHours = null
         }
     }
@@ -633,7 +638,7 @@ class AddEntryFragment : LogbookFragment() {
     private fun prefillLayoverHours() {
         if (prefilling) return
         if (!binding.cbLayover.isChecked) return
-        val target = if (returnActive) binding.etHinflugLayoverHours else binding.etLayoverHours
+        val target = binding.etLayoverHours
         val current = target.text?.toString()
         if (!current.isNullOrEmpty() && current != autoLayoverHours) return
         val from = binding.etAirportFrom.text?.toString()?.trim().orEmpty()
@@ -1041,7 +1046,6 @@ private fun clearSuggestedRoute() {
             binding.etDistance,
             binding.etFlightTime,
             binding.etLayoverHours,
-            binding.etHinflugLayoverHours,
             binding.etAircraftType,
             binding.etRegistration,
             binding.etHinflugAircraft,
@@ -1135,15 +1139,23 @@ private fun clearSuggestedRoute() {
     /**
      * Ergaenzung fuer einen getippten Anfang als Paar aus Zieltext und "fertig":
      * Erst greift die Variante hinter dem Strich ("A350-9" -> "A350-900",
-     * "A350-1" -> "A350-1000"), dann die Familie ("A35" -> "A350-"). Bei "A350-"
-     * ist der Typ noch nicht fertig - die Varianten-Ziffer fehlt noch -, deshalb
-     * darf der Fokus dann noch nicht zur Registrierung springen.
+     * "A350-1" -> "A350-1000"), dann die Familie bzw. der reine Zifferncode
+     * ("A35" -> "A350-", "359" -> "A350-900", "380" -> "A380-800"). Bei
+     * "A350-" ist der Typ noch nicht fertig - die Varianten-Ziffer fehlt noch -,
+     * deshalb darf der Fokus dann noch nicht zur Registrierung springen. Auch
+     * ein fertiger Text, der sich noch zu einem laengeren bekannten Anfang
+     * erweitern laesst ("A320" -> "A320N" -> "A320neo"), gilt als nicht fertig,
+     * damit die Variante nachtraglich im selben Feld getippt werden kann.
      */
     private fun aircraftCompletion(input: String): Pair<String, Boolean>? {
         val prefix = input.trim().uppercase()
         if (prefix.length < 3) return null
         AIRCRAFT_VARIANT_AUTOCOMPLETE[prefix]?.let { return it to true }
-        return AIRCRAFT_AUTOCOMPLETE[prefix]
+        val family = AIRCRAFT_AUTOCOMPLETE[prefix] ?: return null
+        val extensible = AIRCRAFT_AUTOCOMPLETE.keys.any {
+            it.length > family.first.length && it.startsWith(family.first)
+        }
+        return family.first to (family.second && !extensible)
     }
 
     /**
@@ -1582,74 +1594,49 @@ private fun clearSuggestedRoute() {
     /**
      * Zeigt die Vorschläge [matches] als Popup über dem Eingabefeld. Ein Tipp
      * auf einen Namen übernimmt ihn als Chip und leert das Feld - wie Enter.
+     *
+     * Das Popup wird beim Weitertippen nicht ausgeblendet und neu aufgebaut,
+     * sondern bleibt offen: Es bekommt nur neue Zeilen und eine neue Position
+     * ([PopupWindow.update]), damit die Vorschläge fließend wechseln, ohne dass
+     * das Fenster bei jedem Zeichen verschwindet und wieder erscheint.
      */
     private fun showBuddySuggestions(chips: FlowLayout, input: EditText, matches: List<String>) {
-        dismissBuddySuggestions()
         val context = requireContext()
-        val container = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            val pad = dp(4)
-            setPadding(pad, pad, pad, pad)
-        }
-        val popupBg = MaterialColors.getColor(
-            container,
-            com.google.android.material.R.attr.colorSurfaceContainerHighest,
-            Color.WHITE
-        )
-        val popupStroke = MaterialColors.getColor(
-            container,
-            com.google.android.material.R.attr.colorOutlineVariant,
-            Color.GRAY
-        )
-        container.background = GradientDrawable().apply {
-            cornerRadius = dp(12).toFloat()
-            setColor(popupBg)
-            setStroke(dp(1), popupStroke)
-        }
-        matches.forEach { name ->
-            val row = TextView(context).apply {
-                text = name
-                setTextAppearance(
-                    com.google.android.material.R.style.TextAppearance_Material3_BodyLarge
+        val width = input.width.coerceAtLeast(dp(200))
+        var container = buddySuggestionsContent
+        if (container == null) {
+            container = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                val pad = dp(4)
+                setPadding(pad, pad, pad, pad)
+                val popupBg = MaterialColors.getColor(
+                    this,
+                    com.google.android.material.R.attr.colorSurfaceContainerHighest,
+                    Color.WHITE
                 )
-                setTextColor(
-                    MaterialColors.getColor(
-                        this, com.google.android.material.R.attr.colorOnSurface, Color.BLACK
-                    )
+                val popupStroke = MaterialColors.getColor(
+                    this,
+                    com.google.android.material.R.attr.colorOutlineVariant,
+                    Color.GRAY
                 )
-                val padH = dp(16)
-                val padV = dp(10)
-                setPadding(padH, padV, padH, padV)
-                val ripple = TypedValue()
-                context.theme.resolveAttribute(
-                    android.R.attr.selectableItemBackground, ripple, true
-                )
-                background = ContextCompat.getDrawable(context, ripple.resourceId)
-                setOnClickListener {
-                    addTravelBuddyChip(chips, name)
-                    input.text?.clear()
-                    dismissBuddySuggestions()
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(12).toFloat()
+                    setColor(popupBg)
+                    setStroke(dp(1), popupStroke)
                 }
             }
-            container.addView(row)
+            buddySuggestionsContent = container
         }
-        val width = input.width.coerceAtLeast(dp(200))
+        container.removeAllViews()
+        matches.forEach { name ->
+            container.addView(buddySuggestionRow(context, chips, input, name))
+        }
         // Inhalt messen, damit das Popup exakt oberhalb des Feldes endet.
         container.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         )
         val popupHeight = container.measuredHeight
-        val popup = PopupWindow(
-            container, width, ViewGroup.LayoutParams.WRAP_CONTENT, false
-        ).apply {
-            // Nicht fokussierbar: Die Tastatur bleibt offen und das Tippen
-            // läuft weiter, während das Popup offen ist.
-            isFocusable = false
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            elevation = dp(8).toFloat()
-            setOnDismissListener { buddySuggestionsPopup = null }
-        }
         // Popup direkt über dem Feld: untere Kante auf die Oberkante des Feldes
         // (4 dp Luft), links bündig. Absolute Bildschirm-Koordinaten über
         // NO_GRAVITY; passt oben kein Platz, klappt es unter das Feld auf.
@@ -1662,14 +1649,65 @@ private fun clearSuggestedRoute() {
         } else {
             location[1] + input.height + gap
         }
+        val open = buddySuggestionsPopup
+        if (open != null && open.isShowing) {
+            // Schon offen: nur Inhalt, Höhe und Position auffrischen.
+            open.update(location[0], y, width, popupHeight)
+            return
+        }
+        val popup = PopupWindow(
+            container, width, ViewGroup.LayoutParams.WRAP_CONTENT, false
+        ).apply {
+            // Nicht fokussierbar: Die Tastatur bleibt offen und das Tippen
+            // läuft weiter, während das Popup offen ist.
+            isFocusable = false
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            elevation = dp(8).toFloat()
+            setOnDismissListener {
+                buddySuggestionsPopup = null
+                buddySuggestionsContent = null
+            }
+        }
         popup.showAtLocation(input, Gravity.NO_GRAVITY, location[0], y)
         buddySuggestionsPopup = popup
+    }
+
+    /** Eine Zeile im Vorschlags-Popup: ein Name, Tipp übernimmt ihn als Chip. */
+    private fun buddySuggestionRow(
+        context: android.content.Context,
+        chips: FlowLayout,
+        input: EditText,
+        name: String
+    ): TextView = TextView(context).apply {
+        text = name
+        setTextAppearance(
+            com.google.android.material.R.style.TextAppearance_Material3_BodyLarge
+        )
+        setTextColor(
+            MaterialColors.getColor(
+                this, com.google.android.material.R.attr.colorOnSurface, Color.BLACK
+            )
+        )
+        val padH = dp(16)
+        val padV = dp(10)
+        setPadding(padH, padV, padH, padV)
+        val ripple = TypedValue()
+        context.theme.resolveAttribute(
+            android.R.attr.selectableItemBackground, ripple, true
+        )
+        background = ContextCompat.getDrawable(context, ripple.resourceId)
+        setOnClickListener {
+            addTravelBuddyChip(chips, name)
+            input.text?.clear()
+            dismissBuddySuggestions()
+        }
     }
 
     /** Klappt das Vorschlags-Popup wieder ein, falls es offen ist. */
     private fun dismissBuddySuggestions() {
         buddySuggestionsPopup?.dismiss()
         buddySuggestionsPopup = null
+        buddySuggestionsContent = null
     }
 
     private fun addTravelBuddyChip(chips: FlowLayout, name: String) {
@@ -1750,17 +1788,15 @@ private fun clearSuggestedRoute() {
         binding.etRueckflugRegistration.setText(registration)
         binding.etRueckflugFunction.setText(function)
         binding.etRueckflugComment.setText(comment)
-        // Reisebuddies und Layoverlaenge stehen bei einem Rückflug in beiden
-        // Spalten, damit sie sich einzeln korrigieren lassen.
+        // Reisebuddies stehen bei einem Rückflug in beiden Spalten, damit sie
+        // sich einzeln korrigieren lassen. Die Layoverlaenge bleibt im
+        // Layover-Panel unter dem Ankunftsfeld stehen, wie ohne Rückflug.
         val buddies = collectedTravelBuddyNames(binding.buddyChips, binding.etTravelBuddy)
         clearTravelBuddyChips(binding.buddyChips, binding.etTravelBuddy)
-        val layoverHours = binding.etLayoverHours.text?.toString()?.trim().orEmpty()
-        binding.etLayoverHours.text?.clear()
         for (name in buddies) {
             addTravelBuddyChip(binding.buddyChipsHinflug, name)
             addTravelBuddyChip(binding.buddyChipsRueckflug, name)
         }
-        binding.etHinflugLayoverHours.setText(layoverHours)
         // "LH 400" wird zu "LH 401": Die Airline wandert mit, die Nummer geht
         // eins weiter, damit nicht zwei Eintraege dieselbe bekommen.
         binding.etRueckflugFlight.setText(
@@ -1795,9 +1831,6 @@ private fun clearSuggestedRoute() {
         val buddies = collectedTravelBuddyNames(binding.buddyChipsHinflug, binding.etHinflugTravelBuddy)
         clearTravelBuddyChips(binding.buddyChipsHinflug, binding.etHinflugTravelBuddy)
         clearTravelBuddyChips(binding.buddyChipsRueckflug, binding.etRueckflugTravelBuddy)
-        val layoverHours = binding.etHinflugLayoverHours.text?.toString()?.trim().orEmpty()
-        binding.etHinflugLayoverHours.text?.clear()
-        binding.etLayoverHours.setText(layoverHours)
         for (name in buddies) addTravelBuddyChip(binding.buddyChips, name)
         updateReturnUi()
     }
@@ -1823,8 +1856,8 @@ private fun clearSuggestedRoute() {
         )
         binding.optionalSingleBlock.visibility = if (returnActive) View.GONE else View.VISIBLE
         binding.optionalSplitBlock.visibility = if (returnActive) View.VISIBLE else View.GONE
-        // Das Layoverzeit-Feld wechselt zwischen Ankunftskarte (ohne Rueckflug)
-        // und Hinflug-Spalte (mit Rueckflug).
+        // Das Layoverzeit-Feld bleibt in der Layover-Kachel an der Ankunftskarte,
+        // auch mit Rueckflug.
         updateLayoverHoursVisibility()
         // Die Funktion hat bei einem Rückflug in beiden Spalten ein eigenes
         // Feld, ihre Sichtbarkeit hängt also an beiden Blöcken.
@@ -1902,12 +1935,35 @@ private fun clearSuggestedRoute() {
         /**
          * Familie je Anfang: "A35" wird zu "A350-" (offen - die Varianten-Ziffer
          * wird nachtraglich ergaenzt, siehe [AIRCRAFT_VARIANT_AUTOCOMPLETE]),
-         * "A38" direkt zu "A380-800". Der zweite Wert sagt, ob der Typ damit
-         * fertig ist.
+         * "A38" direkt zu "A380-800". Dazu die reinen Ziffern-Codes ohne
+         * Herstellerbuchstaben: "359" -> "A350-900", "789" -> "B787-9",
+         * "320" -> "A320", "320n" -> "A320neo" usw. Der zweite Wert sagt, ob
+         * der Typ damit fertig ist (davon ausgenommen, was sich noch erweitern
+         * laesst, siehe [aircraftCompletion]).
          */
         private val AIRCRAFT_AUTOCOMPLETE: Map<String, Pair<String, Boolean>> = mapOf(
             "A35" to ("A350-" to false),
             "A38" to ("A380-800" to true),
+            "319" to ("A319" to true),
+            "320" to ("A320" to true),
+            "321" to ("A321" to true),
+            "320N" to ("A320neo" to true),
+            "321N" to ("A321neo" to true),
+            "A320N" to ("A320neo" to true),
+            "A321N" to ("A321neo" to true),
+            "332" to ("A330-200" to true),
+            "333" to ("A330-300" to true),
+            "343" to ("A340-300" to true),
+            "346" to ("A340-600" to true),
+            "351" to ("A350-1000" to true),
+            "359" to ("A350-900" to true),
+            "380" to ("A380-800" to true),
+            "388" to ("A380-800" to true),
+            "744" to ("B747-400" to true),
+            "748" to ("B747-8" to true),
+            "781" to ("B787-10" to true),
+            "788" to ("B787-8" to true),
+            "789" to ("B787-9" to true),
         )
 
         /** Variante hinter dem Strich: "A350-9" -> "A350-900", "A350-1" -> "A350-1000". */
@@ -1974,10 +2030,9 @@ private fun clearSuggestedRoute() {
 
         // Die Layoverlaenge gehoert zu einem Layover: ohne angeklicktes
         // Kästchen wird sie nicht gespeichert, auch wenn das Feld noch Text hat.
-        // Bei aktivem Rückflug steht sie in der Spalte "Hinflug".
-        val layoverHoursField =
-            if (returnActive) binding.etHinflugLayoverHours else binding.etLayoverHours
-        val layoverHoursText = layoverHoursField.text?.toString()?.trim().orEmpty()
+        // Sie steht immer im Layover-Panel an der Ankunftskarte, auch mit
+        // aktivem Rückflug.
+        val layoverHoursText = binding.etLayoverHours.text?.toString()?.trim().orEmpty()
         val layoverHours = layoverHoursText.toIntOrNull()
         if (layoverHoursText.isNotEmpty() && layoverHours == null) {
             missingLabels += getString(R.string.layover_hours_label)
@@ -2237,7 +2292,25 @@ private fun clearSuggestedRoute() {
             initial.monthValue - 1,
             initial.dayOfMonth
         )
+        // Der OnDateChangedListener feuert bei jeder Änderung des DatePicker -
+        // auch wenn oben im Kopf nur das Jahr getippt wird (z. B. 2016 statt
+        // 2026). Dann darf nicht das heutige Datum mit dem neuen Jahr ins Feld
+        // eingetragen werden, sondern der Kalender soll bloss in dieses Jahr
+        // schieben (gleicher Monat, gleicher Tag). Erst ein Tipp auf einen Tag
+        // - oder OK - traegt das Datum ein.
+        var lastYear = initial.year
+        var lastMonth = initial.monthValue - 1
+        var lastDay = initial.dayOfMonth
         dialog.datePicker.setOnDateChangedListener { _, year, month, dayOfMonth ->
+            if (year != lastYear && month == lastMonth && dayOfMonth == lastDay) {
+                // Nur das Jahr gewechselt: weiterreichen an den Kalender,
+                // aber nichts ins Feld schreiben und nicht schliessen.
+                lastYear = year
+                return@setOnDateChangedListener
+            }
+            lastYear = year
+            lastMonth = month
+            lastDay = dayOfMonth
             target.setText(
                 LocalDate.of(year, month + 1, dayOfMonth)
                     .format(DATE_FORMAT)

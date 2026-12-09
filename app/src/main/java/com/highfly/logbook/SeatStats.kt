@@ -14,10 +14,9 @@ package com.highfly.logbook
  * Je kleiner die Reihe, desto weiter vorne. Innerhalb der Reihe zählt der
  * Buchstabe von links (A) nach rechts.
  *
- * Hat ein Eintrag eine Reiseklasse, die laut Layout nicht zur Reihe passt
- * (z. B. Reihe 20A in Business auf einer A320 mit Business Reihe 1–6), wird
- * die Position trotzdem anhand der tatsächlichen Reihe berechnet – die Heatmap
- * platziert den Punkt dann innerhalb des Klassenbereichs, den der Eintrag nennt.
+ * Jeder Platz landet in genau einer von drei Kategorien: Fenster
+ * ([Seat.isWindow]), Gang ([Seat.isAisle]) oder Mittelsitz (beides nicht) –
+ * die Detailseite zeigt die drei Kategorien mit Icons und Anzahl.
  */
 object SeatStats {
 
@@ -33,18 +32,10 @@ object SeatStats {
         val isWindow: Boolean,
         /** true, wenn der Platz am Gang sitzt. */
         val isAisle: Boolean
-    )
-
-    /**
-     * Heatmap-Daten zu einem Sitzplatz: Häufigkeit und Reiseklasse.
-     * Die Klasse kommt aus dem Eintrag ([LogbookEntry.classType]) und bestimmt,
-     * in welchem Kabinenbereich die Heatmap-Fläche gezeichnet wird.
-     */
-    data class SeatHeatData(
-        val count: Int,
-        /** Kanonischer Klassenname (z. B. "Economy", "Business"), oder null. */
-        val className: String?
-    )
+    ) {
+        /** true, wenn der Platz weder Fenster noch Gang ist. */
+        val isMiddle: Boolean get() = !isWindow && !isAisle
+    }
 
     /** Ergebnis der Auswertung aller Sitzplätze. */
     data class Summary(
@@ -54,17 +45,22 @@ object SeatStats {
         val avgFrontFraction: Float,
         /** Durchschnittliche Position von links (0..1). */
         val avgSideFraction: Float,
-        /** Anteil Fensterplätze (0..1). */
-        val windowFraction: Float,
-        /** Anteil Gangplätze (0..1). */
-        val aisleFraction: Float,
+        /** Wie oft am Fenster gesessen. */
+        val windowCount: Int,
+        /** Wie oft in der Mitte gesessen. */
+        val middleCount: Int,
+        /** Wie oft am Gang gesessen. */
+        val aisleCount: Int,
         /** Häufigste Reihe. */
         val mostCommonRow: Int?,
         /** Häufigster Buchstabe. */
-        val mostCommonLetter: Char?,
-        /** Alle geparsten Sitzplätze mit Häufigkeit und Klasse. */
-        val seatHeat: Map<String, SeatHeatData>
-    )
+        val mostCommonLetter: Char?
+    ) {
+        /** Anteil Fensterplätze (0..1), 0 bei leerer Auswertung. */
+        val windowFraction: Float get() = if (total == 0) 0f else windowCount.toFloat() / total
+        /** Anteil Gangplätze (0..1), 0 bei leerer Auswertung. */
+        val aisleFraction: Float get() = if (total == 0) 0f else aisleCount.toFloat() / total
+    }
 
     /**
      * Parst einen Sitzplatz-String wie "1A", "24D" oder "12F".
@@ -137,49 +133,28 @@ object SeatStats {
     ): Summary {
         val seats = entries.mapNotNull { parse(it.seat, layout) }
         if (seats.isEmpty()) {
-            return Summary(0, 0f, 0f, 0f, 0f, null, null, emptyMap())
+            return Summary(0, 0f, 0f, 0, 0, 0, null, null)
         }
         val total = seats.size
         val avgFront = seats.map { it.frontFraction }.average().toFloat()
         val avgSide = seats.map { it.sideFraction }.average().toFloat()
         val windowCount = seats.count { it.isWindow }
         val aisleCount = seats.count { it.isAisle }
+        val middleCount = seats.count { it.isMiddle }
         val rowCounts = seats.groupingBy { it.row }.eachCount()
         val letterCounts = seats.groupingBy { it.letter }.eachCount()
         val mostCommonRow = rowCounts.maxByOrNull { it.value }?.key
         val mostCommonLetter = letterCounts.maxByOrNull { it.value }?.key
 
-        // Heatmap-Daten: Häufigkeit und Klasse pro Sitzplatz.
-        // Die Klasse wird über ChartData normalisiert, damit "economy" und
-        // "Economy" zusammengezählt werden.
-        val validEntries = entries.filter { entry ->
-            val key = entry.seat?.trim()?.uppercase()
-            key != null && parse(key, layout) != null
-        }
-        val seatHeat = validEntries
-            .groupingBy { it.seat!!.trim().uppercase() }
-            .eachCount()
-            .mapValues { (seatKey, count) ->
-                // Die häufigste Klasse für diesen Sitzplatz gewinnt
-                val className = validEntries
-                    .filter { it.seat!!.trim().uppercase() == seatKey }
-                    .mapNotNull { ChartData.normalizeClassType(it.classType) }
-                    .groupingBy { it }
-                    .eachCount()
-                    .maxByOrNull { it.value }
-                    ?.key
-                SeatHeatData(count = count, className = className)
-            }
-
         return Summary(
             total = total,
             avgFrontFraction = avgFront,
             avgSideFraction = avgSide,
-            windowFraction = windowCount.toFloat() / total,
-            aisleFraction = aisleCount.toFloat() / total,
+            windowCount = windowCount,
+            middleCount = middleCount,
+            aisleCount = aisleCount,
             mostCommonRow = mostCommonRow,
-            mostCommonLetter = mostCommonLetter,
-            seatHeat = seatHeat
+            mostCommonLetter = mostCommonLetter
         )
     }
 }

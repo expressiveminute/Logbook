@@ -333,7 +333,7 @@ class CountryTimeDetailFragment : LogbookFragment() {
                 row.tvBuddy.visibility = View.VISIBLE
                 row.tvBuddy.text = buddy
             }
-            row.bindTimelineComment(entry.comment, showBuddy = buddy != null)
+            row.bindTimelineComment(entry.comment)
         }
         if (last) {
             (row.root.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin = 0

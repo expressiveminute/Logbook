@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Griff (Thumb) der Fast-Scroll-Leiste (FastScrollBar): runde Pill in der
+     Farbe des Plus-FAB (colorPrimaryContainer, wie der M3-Default-FAB), die
+     die Scroll-Position anzeigt und gezogen werden kann. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="?attr/colorPrimaryContainer" />
+    <corners android:radius="7dp" />
+</shape>

@@ -62,6 +62,97 @@
                 android:visibility="gone"
                 tools:text="12.03.2026 · LH401"
                 tools:visibility="visible" />
+
+            <!-- Zweite Zeile mit zwei kleinen Kacheln nebeneinander (z. B.
+                 Flugstrecken-Detailseite: Tage und Monate unter der Stundenzahl,
+                 oder um die Welt und zum Mond unter der Distanz). Standard-
+                 mäßig eingeklappt; der Hintergrund der Mini-Kacheln wird im Code
+                 gesetzt (abgeleitet von der Kachel-Textfarbe). -->
+            <LinearLayout
+                android:id="@+id/stat_tile_sub_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <FrameLayout
+                    android:id="@+id/sub_card_1"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="4dp"
+                        android:paddingVertical="6dp">
+
+                        <ImageView
+                            android:id="@+id/iv_stat_tile_sub1_icon"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_marginEnd="4dp"
+                            android:importantForAccessibility="no"
+                            android:visibility="gone"
+                            tools:src="@drawable/ic_earth"
+                            tools:visibility="visible" />
+
+                        <TextView
+                            android:id="@+id/tv_stat_tile_sub1"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="11sp"
+                            tools:text="0,3×" />
+                    </LinearLayout>
+                </FrameLayout>
+
+                <Space
+                    android:layout_width="4dp"
+                    android:layout_height="1dp" />
+
+                <FrameLayout
+                    android:id="@+id/sub_card_2"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="4dp"
+                        android:paddingVertical="6dp">
+
+                        <ImageView
+                            android:id="@+id/iv_stat_tile_sub2_icon"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_marginEnd="4dp"
+                            android:importantForAccessibility="no"
+                            android:visibility="gone"
+                            tools:src="@drawable/ic_moon"
+                            tools:visibility="visible" />
+
+                        <TextView
+                            android:id="@+id/tv_stat_tile_sub2"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="11sp"
+                            tools:text="0,03×" />
+                    </LinearLayout>
+                </FrameLayout>
+            </LinearLayout>
         </LinearLayout>
 
         <!-- Finger-Tap-Hinweis unten rechts, nur bei anklickbaren Kacheln

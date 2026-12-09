@@ -2,6 +2,10 @@
 <resources>
     <color name="white">#FFFFFFFF</color>
 
+    <!-- Bordkarte im LH-Schema: bewusst das Gold #FFAD00 (Ausnahme - die
+         Akzentfarbe des LH-Schemas ist #FF996800, siehe airline_lh_brand_accent). -->
+    <color name="airline_lh_boarding_gold">#FFFFAD00</color>
+
     <!-- Grüner Haken hinter einem per Enter angenommenen Reisebuddy -->
     <color name="buddy_check">#FF2E7D32</color>
 

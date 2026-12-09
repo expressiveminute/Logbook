@@ -20,7 +20,7 @@ class AirlineSchemesTest {
 
     /** key -> (Primär, Sekundär, Akzent) wie vom Nutzer vorgegeben. */
     private val brandHex = mapOf(
-        "airline_lh" to Triple("#05164D", "#FFFFFF", "#FFAD00"),
+        "airline_lh" to Triple("#05164D", "#FFFFFF", "#996800"),
         "airline_lx" to Triple("#CC0000", "#FFFFFF", "#B9969D"),
         "airline_wk" to Triple("#001973", "#D70032", "#FFC82D"),
         "airline_os" to Triple("#D81E05", "#FFFFFF", "#000000"),
@@ -163,6 +163,30 @@ class AirlineSchemesTest {
                 "tileChartColor (Nacht) zu blass auf Oberfläche: $key",
                 contrast(colorLine(nightText, "${key}_tile_chart")!!, "#FF1C1B1F") >= 4.5
             )
+        }
+    }
+
+    @Test
+    fun sekundaerContainerIstDiePrimaerfarbe() {
+        // Das Container-Paar (Flächen wie Tonal-Buttons, Kacheln, Chips mit
+        // colorSecondaryContainer) ist im Airline-Schema exakt die Marken-
+        // Primärfarbe - in beiden Modi, damit kein abgeleitetes Blau stehen
+        // bleibt (z. B. das Sekundär-Blau bei LH). Die Textfarbe darauf muss
+        // lesbar sein.
+        for ((key, brand) in brandHex) {
+            val (primary, _, _) = brand
+            val expected = "#FF${primary.removePrefix("#")}"
+            for (text in listOf(valuesText, nightText)) {
+                assertEquals(
+                    "secondary_container $key",
+                    expected, colorLine(text, "${key}_secondary_container")
+                )
+                val onSecondary = colorLine(text, "${key}_on_secondary_container")!!
+                assertTrue(
+                    "on_secondary_container $key zu blass auf secondary_container",
+                    contrast(onSecondary, expected) >= 4.5
+                )
+            }
         }
     }
 

@@ -32,6 +32,9 @@
     <string name="seat_detail_title">Sitzplatz</string>
     <string name="seat_detail_empty">Noch keine Sitzplätze erfasst.\nSitzplätze werden bei privaten Flügen mit ausgewählter Reiseklasse erfasst.</string>
     <string name="seat_detail_empty_hint">Keine Sitzplätze erfasst</string>
+    <string name="seat_position_window">Fensterplatz</string>
+    <string name="seat_position_middle">Mittelsitz</string>
+    <string name="seat_position_aisle">Gangplatz</string>
     <string name="seat_stat_total">Erfasste Sitzplätze</string>
     <string name="seat_stat_most_common">Häufigster Platz</string>
     <string name="seat_stat_window">Fensterplätze</string>
@@ -161,6 +164,15 @@
     <string name="flight_route_stat_duration">Flugzeit</string>
     <string name="flight_route_stat_distance">Distanz</string>
     <string name="flight_route_stat_minutes">%1$s min</string>
+    <!-- Detailseite einer Flugstrecke: letzter und erster Flug, aufklappbare
+         Liste aller Flüge der Strecke. -->
+    <string name="flight_route_last_flight">Letzter Flug</string>
+    <string name="flight_route_first_flight">Erster Flug</string>
+    <plurals name="flight_route_further_flights">
+        <item quantity="one">%1$d weiterer Flug auf dieser Strecke</item>
+        <item quantity="other">%1$d weitere Flüge auf dieser Strecke</item>
+    </plurals>
+    <string name="flight_route_list_toggle_desc">Flugliste auf- oder zuklappen</string>
     <string name="continent_europe">Europa</string>
     <string name="continent_eu">EU</string>
     <string name="continent_asia">Asien</string>
@@ -479,6 +491,7 @@
     <string name="entries_no_results">Keine Einträge gefunden</string>
     <string name="entries_search_open">Einträge durchsuchen</string>
     <string name="entries_search_close">Suche schließen</string>
+    <string name="entries_fast_scroll_desc">Schnell scrollen</string>
     <string name="entries_filter_desc">Filter</string>
     <string name="entries_month">%1$s %2$d</string>
     <string name="entries_upcoming">Upcoming</string>
@@ -795,7 +808,7 @@
     <string name="import_review_summary_unknown">Unbekannt</string>
 
     <string name="settings_version_label">Version %1$s</string>
-    <string name="settings_version" translatable="false">0.0.51</string>
+    <string name="settings_version" translatable="false">0.0.53</string>
     <string name="settings_made_with_prefix">Made with</string>
     <string name="settings_made_with_suffix">by expressiveminute</string>
 

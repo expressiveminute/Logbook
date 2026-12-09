@@ -19,7 +19,6 @@ import android.util.TypedValue
 import android.view.View
 import android.view.animation.LinearInterpolator
 import androidx.core.content.ContextCompat
-import com.google.android.material.color.MaterialColors
 import org.json.JSONObject
 import java.lang.ref.WeakReference
 import kotlin.math.atan2
@@ -43,6 +42,15 @@ import kotlin.math.round
  * pro Zeile und Frame neu zu projizieren, macht das Scrollen in einer Liste
  * mit vielen Karten sonst spürbar langsam. Nur die Animation ([PlanePhase.DRAWING]
  * und [PlanePhase.CRUISING]) zeichnet weiterhin jeden Frame vollständig neu.
+ *
+ * Mit [setRoute] und [returnRoute] zeichnet die Ansicht zusätzlich eine zweite
+ * Linie für den Rückflug: derselbe Großkreis, symmetrisch zum Hinflug versetzt
+ * (Hinflug in der Mitte etwas nach oben, Rückflug gleich stark nach unten) -
+ * beide Linien sind gleich lang, enden an beiden Seiten in den
+ * Dreilettercode-Badges und bei Transatlantik bleibt die nördliche Bauchung
+ * beider Bögen erhalten. Im Dauerflug fliegt auf der Rückflug-Linie ein
+ * zweites Flugzeug synchron zum Hinflug in Gegenrichtung zurück: beide
+ * starten und landen gleichzeitig.
  */
 class RouteMiniMapView @JvmOverloads constructor(
     context: Context,
@@ -99,6 +107,34 @@ class RouteMiniMapView @JvmOverloads constructor(
         @JvmStatic
         fun roundTripPlaneFractions(): Pair<Float, Float> =
             (0.5f - ROUND_TRIP_PLANE_OFFSET) to (0.5f + ROUND_TRIP_PLANE_OFFSET)
+
+        /**
+         * Anteil der View-Höhe, um den die Rückflug-Linie in der Streckenmitte
+         * unterhalb der Hinflug-Linie liegt (Bildschirm-y nach unten). An den
+         * Enden ist der Versatz 0, dort mündet die Linie in die beiden
+         * Dreilettercode-Badges. Bei Transatlantikflügen bleibt so die
+         * nördliche Bauchung beider Großkreisbögen erhalten.
+         */
+        const val RETURN_ROUTE_OFFSET_FRACTION = 0.07f
+
+        /** Maximaler Versatz der Rückflug-Linie in Pixeln bei Höhe [h]. */
+        @JvmStatic
+        fun returnRouteOffsetPx(h: Float): Float = h * RETURN_ROUTE_OFFSET_FRACTION
+
+        /**
+         * Versatz einer Linie an der Stelle [fraction] der Strecke (0 = Abflug,
+         * 1 = Ziel): an beiden Enden 0 - die Linie endet in den
+         * Dreilettercode-Badges - und in der Mitte (0,5) maximal. Sinus-Profil,
+         * damit die Linie weich aus den Endpunkten ausbaucht. Der Rückflug
+         * bekommt [maxOffset] (nach unten), der Hinflug das negative Profil
+         * (nach oben) - so sind beide Linien symmetrisch zueinander und gleich
+         * lang, auch bei kurzen Flügen wie FRA-BER.
+         */
+        @JvmStatic
+        fun returnRouteOffsetAt(maxOffset: Float, fraction: Float): Float {
+            val f = fraction.coerceIn(0f, 1f)
+            return maxOffset * Math.sin(Math.PI * f).toFloat()
+        }
 
         /** Dauer, in der die Strecke einmal gezeichnet wird. */
         const val ROUTE_ANIM_MS = 1800L
@@ -392,6 +428,14 @@ class RouteMiniMapView @JvmOverloads constructor(
     /** Strecke als aufgeschnittene Längengrade (Datumslinie entrollt). */
     private var arc: FloatArray? = null
 
+    /**
+     * Zweite Linie für den Rückflug (derselbe Großkreis, in umgekehrter
+     * Richtung to -> from), etwas unterhalb der Hinflug-Linie gezeichnet.
+     * Nur gesetzt, wenn [setRoute] mit [returnRoute] aufgerufen wurde
+     * (Flugstrecken-Detailseite).
+     */
+    private var returnArc: FloatArray? = null
+
     /** Mehrere Strecken zugleich (Hangar- und Reisebuddy-Detailseite). */
     private var arcs: List<FloatArray>? = null
 
@@ -448,16 +492,20 @@ class RouteMiniMapView @JvmOverloads constructor(
     private var bildCacheDirty = true
 
     init {
-        routePaint.color = MaterialColors.getColor(
-            this, com.google.android.material.R.attr.colorPrimary
-        )
-        airportPaint.color = routePaint.color
+        // Wie auf der Weltkugel: Dreilettercode-Badges und Flughafenpunkte in
+        // der Primärfarbe des aktiven Schemas ([AirlineSchemes.primaryColor],
+        // bei LH #05164D), Strecke und Flugzeug in der Akzentfarbe
+        // ([AirlineSchemes.accentColor], bei LH #FF996800).
+        val accent = AirlineSchemes.accentColor(context)
+        val primary = AirlineSchemes.primaryColor(context)
+        routePaint.color = accent
+        airportPaint.color = primary
         airportHaloPaint.color = Color.WHITE
-        labelPaint.color = MaterialColors.getColor(
-            this, com.google.android.material.R.attr.colorOnPrimary
+        labelPaint.color = BoardingPassLogic.textColorFor(
+            Settings.getAccentColor(context), primary
         )
-        labelBgPaint.color = routePaint.color
-        plane?.setTint(routePaint.color)
+        labelBgPaint.color = primary
+        plane?.setTint(accent)
     }
 
     /**
@@ -468,15 +516,22 @@ class RouteMiniMapView @JvmOverloads constructor(
      * [roundTrip] zeichnet im Ruhezustand zwei Flugzeugsymbole statt eines:
      * je eines links und rechts der Mitte, beide von der Mitte weg gerichtet
      * (Discovery-Seite bei erstmalig geflogenem Hin- und Rückflug).
+     *
+     * [returnRoute] zeichnet zusätzlich eine zweite Linie für den Rückflug
+     * unterhalb der Hinflug-Linie (Flugstrecken-Detailseite); darauf fliegt
+     * im Dauerflug ein zweites Flugzeug synchron zum Hinflug in Gegenrichtung
+     * zurück (gleiches Tempo, gleichzeitiger Start und gleichzeitige Ankunft).
      */
     fun setRoute(
         from: AirportData.GeoLocation,
         to: AirportData.GeoLocation,
         fromCode: String,
         toCode: String,
-        roundTrip: Boolean = false
+        roundTrip: Boolean = false,
+        returnRoute: Boolean = false
     ) {
         arc = buildArc(from, to)
+        returnArc = if (returnRoute) buildArc(to, from) else null
         arcs = null
         arcCodes = null
         fromLabel = fromCode
@@ -509,6 +564,7 @@ class RouteMiniMapView @JvmOverloads constructor(
         arcCodes = routes.map { it.third }
         arcLocations = routes.map { Pair(it.first, it.second) }
         arc = null
+        returnArc = null
         fromLabel = null
         toLabel = null
         roundTrip = false
@@ -697,6 +753,16 @@ class RouteMiniMapView @JvmOverloads constructor(
         val startRect = badgeBounds(points, projection, 0, fromLabel)
         val endRect = badgeBounds(points, projection, points.size - 2, toLabel)
 
+        // Rückflug-Linie: derselbe Großkreis in Gegenrichtung. Hin- und
+        // Rückflug werden symmetrisch um den Großkreis versetzt: der Hinflug
+        // baucht in der Mitte etwas nach oben (negativer y-Versatz), der
+        // Rückflug gleich stark nach unten - beide Linien sind so gleich lang,
+        // enden an beiden Seiten in den Dreilettercode-Badges und bei
+        // Transatlantik bleibt die nördliche Bauchung beider Bögen erhalten.
+        val ret = returnArc
+        val retOff = if (ret != null) returnRouteOffsetPx(h) else 0f
+        val hinOff = -retOff
+
         canvas.save()
         canvas.clipPath(clipPath)
         if (rings != null) drawLand(canvas, rings, projection)
@@ -704,28 +770,57 @@ class RouteMiniMapView @JvmOverloads constructor(
         drawCities(canvas, projection, startRect, endRect)
         when (planePhase) {
             PlanePhase.IDLE -> {
-                drawRoute(canvas, points, projection, 1f)
-                if (roundTrip) {
-                    // Hin- und Rückflug: zwei Symbole links und rechts der
-                    // Mitte, beide von der Mitte weg gerichtet - links zum
-                    // Abflug, rechts zum Ziel.
-                    val (links, rechts) = roundTripPlaneFractions()
-                    val count = points.size / 2
-                    drawPlaneAt(canvas, points, projection, (count - 1) * links, true)
-                    drawPlaneAt(canvas, points, projection, (count - 1) * rechts, false)
+                if (ret != null) {
+                    drawRoute(canvas, points, projection, 1f, hinOff)
+                    drawRoute(canvas, ret, projection, 1f, retOff)
+                    // Mitte beider Linien: oben in Hinflugrichtung, unten in
+                    // Rückflugrichtung (ret läuft to -> from).
+                    drawPlane(canvas, points, projection, null, hinOff)
+                    drawPlaneAt(
+                        canvas, ret, projection, (ret.size / 2 - 1) * 0.5f, false, retOff
+                    )
                 } else {
-                    drawPlane(canvas, points, projection, null)
+                    drawRoute(canvas, points, projection, 1f)
+                    if (roundTrip) {
+                        // Hin- und Rückflug: zwei Symbole links und rechts der
+                        // Mitte, beide von der Mitte weg gerichtet - links zum
+                        // Abflug, rechts zum Ziel.
+                        val (links, rechts) = roundTripPlaneFractions()
+                        val count = points.size / 2
+                        drawPlaneAt(canvas, points, projection, (count - 1) * links, true)
+                        drawPlaneAt(canvas, points, projection, (count - 1) * rechts, false)
+                    } else {
+                        drawPlane(canvas, points, projection, null)
+                    }
                 }
             }
             PlanePhase.DRAWING -> {
-                drawRoute(canvas, points, projection, routeProgress)
-                drawPlane(canvas, points, projection, routeProgress)
+                drawRoute(canvas, points, projection, routeProgress, hinOff)
+                if (ret != null) {
+                    drawRoute(canvas, ret, projection, routeProgress, retOff)
+                    // Wie beim Hinflug: das Flugzeug an der Spitze der
+                    // wachsenden Rückflug-Linie (ret läuft to -> from).
+                    val count = ret.size / 2
+                    drawPlaneAt(
+                        canvas, ret, projection, (count - 1) * routeProgress, false, retOff
+                    )
+                }
+                drawPlane(canvas, points, projection, routeProgress, hinOff)
             }
             PlanePhase.CRUISING -> {
                 // Volle Strecke; das Flugzeug fliegt sie wiederholt in der
                 // tatsächlichen Flugrichtung ab (SCL nach FRA, nie zurück).
-                drawRoute(canvas, points, projection, 1f)
-                drawPlane(canvas, points, projection, cruiseProgress)
+                drawRoute(canvas, points, projection, 1f, hinOff)
+                if (ret != null) {
+                    drawRoute(canvas, ret, projection, 1f, retOff)
+                    // Zweites Flugzeug auf der Rückflug-Linie, synchron zum
+                    // Hinflug (gleicher Fortschritt): beide starten und
+                    // landen gleichzeitig, nur an den entgegengesetzten Enden
+                    // (ret läuft to -> from).
+                    val count = ret.size / 2
+                    drawPlaneAt(canvas, ret, projection, (count - 1) * cruiseProgress, false, retOff)
+                }
+                drawPlane(canvas, points, projection, cruiseProgress, hinOff)
             }
         }
         val showEnd = !revealDestinationOnArrival ||
@@ -948,11 +1043,17 @@ class RouteMiniMapView @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Zeichnet die Strecke bis [fraction]. [yOffsetMax] versetzt die Linie
+     * nach unten (Rückflug-Linie): an den Enden 0, in der Mitte maximal -
+     * siehe [returnRouteOffsetAt]. Ohne Versatz bleibt die Linie unverändert.
+     */
     private fun drawRoute(
         canvas: Canvas,
         points: FloatArray,
         projection: Projection,
-        fraction: Float
+        fraction: Float,
+        yOffsetMax: Float = 0f
     ) {
         val count = points.size / 2
         routePath.reset()
@@ -961,12 +1062,14 @@ class RouteMiniMapView @JvmOverloads constructor(
         val last = progressIndex(count, fraction)
         routePath.moveTo(
             projection.x(points[0].toDouble()),
-            projection.y(points[1].toDouble())
+            projection.y(points[1].toDouble()) +
+                returnRouteOffsetAt(yOffsetMax, 0f)
         )
         for (i in 1..last) {
             routePath.lineTo(
                 projection.x(points[i * 2].toDouble()),
-                projection.y(points[i * 2 + 1].toDouble())
+                projection.y(points[i * 2 + 1].toDouble()) +
+                    returnRouteOffsetAt(yOffsetMax, i / (count - 1f))
             )
         }
         // Den letzten Abschnitt anteilig zeichnen, damit die Spitze mit dem
@@ -977,7 +1080,10 @@ class RouteMiniMapView @JvmOverloads constructor(
             val ay = projection.y(points[last * 2 + 1].toDouble())
             val bx = projection.x(points[(last + 1) * 2].toDouble())
             val by = projection.y(points[(last + 1) * 2 + 1].toDouble())
-            routePath.lineTo(ax + (bx - ax) * t, ay + (by - ay) * t)
+            routePath.lineTo(
+                ax + (bx - ax) * t,
+                ay + (by - ay) * t + returnRouteOffsetAt(yOffsetMax, pos / (count - 1f))
+            )
         }
         // Nur der Akzentstrich. Ein heller Halo darunter legte sich als weisse
         // Abstufung neben die Strecke, die wie eine zweite Linie aussah.
@@ -991,13 +1097,15 @@ class RouteMiniMapView @JvmOverloads constructor(
      * [fraction] ist die Stelle entlang der Strecke: 0 am Abflug, 1 am Ziel;
      * `null` setzt das Symbol in die Mitte, wie in der Eintragsliste. Die
      * Richtung kommt aus der Tangente zwischen dem Stützpunkt davor und danach,
-     * damit das Symbol im Verlauf sitzt.
+     * damit das Symbol im Verlauf sitzt. [yOffsetMax] versetzt das Symbol wie
+     * die zugehörige Linie (Hinflug nach oben, negativ).
      */
     private fun drawPlane(
         canvas: Canvas,
         points: FloatArray,
         projection: Projection,
-        fraction: Float?
+        fraction: Float?,
+        yOffsetMax: Float = 0f
     ) {
         val count = points.size / 2
         val pos = if (fraction == null) {
@@ -1005,20 +1113,24 @@ class RouteMiniMapView @JvmOverloads constructor(
         } else {
             (count - 1) * fraction.coerceIn(0f, 1f)
         }
-        drawPlaneAt(canvas, points, projection, pos, reverse = false)
+        drawPlaneAt(canvas, points, projection, pos, reverse = false, yOffsetMax = yOffsetMax)
     }
 
     /**
      * Setzt das Flugzeugsymbol an die absolute Stützstelle [pos] (0 am Abflug,
      * count-1 am Ziel), in Fahrtrichtung gedreht. [reverse] dreht es in die
      * Gegenrichtung - für den Rückflug bei einem Hin- und Rückflug.
+     * [yOffsetMax] versetzt das Symbol samt seiner Tangente nach unten (an
+     * der Stelle [pos] der Strecke, an den Enden 0) - für das Flugzeug auf
+     * der Rückflug-Linie, die in beiden Dreilettercode-Badges endet.
      */
     private fun drawPlaneAt(
         canvas: Canvas,
         points: FloatArray,
         projection: Projection,
         pos: Float,
-        reverse: Boolean
+        reverse: Boolean,
+        yOffsetMax: Float = 0f
     ) {
         val drawable = plane ?: return
         val count = points.size / 2
@@ -1036,7 +1148,7 @@ class RouteMiniMapView @JvmOverloads constructor(
             projection.y(points[index * 2 + 1].toDouble()),
             projection.y(points[next * 2 + 1].toDouble()),
             t
-        )
+        ) + returnRouteOffsetAt(yOffsetMax, pos / (count - 1f))
         val dx = projection.x(points[next * 2].toDouble()) -
             projection.x(points[prev * 2].toDouble())
         val dy = projection.y(points[next * 2 + 1].toDouble()) -

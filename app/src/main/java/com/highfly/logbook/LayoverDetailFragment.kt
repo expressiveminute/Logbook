@@ -268,7 +268,7 @@ class LayoverDetailFragment : LogbookFragment() {
             }
             // Kommentar des Eintrags rechts in der Zeile, rechts neben dem
             // Reisebuddy, falls einer eingetragen ist
-            row.bindTimelineComment(entry.comment, showBuddy = buddy != null)
+            row.bindTimelineComment(entry.comment)
             if (index == entries.lastIndex) {
                 (row.root.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin = 0
             }

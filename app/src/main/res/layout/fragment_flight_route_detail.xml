@@ -226,13 +226,106 @@
                 android:textStyle="bold" />
 
             <!-- Strecke als animierte Karte: das Flugzeug fliegt die Route
-                 wiederholt in der tatsächlichen Richtung ab. -->
+                 wiederholt in der tatsächlichen Richtung ab; eine zweite
+                 Linie für den Rückflug baucht in der Mitte nach unten aus
+                 und endet in beiden Dreilettercodes, darauf fliegt ein
+                 Flugzeug zurück (beide Linien als Großkreis gebaucht). -->
             <com.highfly.logbook.RouteMiniMapView
                 android:id="@+id/route_map"
                 android:layout_width="match_parent"
                 android:layout_height="240dp"
                 android:layout_marginTop="8dp"
                 android:contentDescription="@string/flight_route_map_title" />
+
+            <!-- Beide Richtungen der Strecke sankey-artig: links die Balken
+                 "FRA – JFK" (y Flüge) und darunter "JFK – FRA" (z Flüge), die
+                 hinten in einen Gesamtbalken mit y + z zusammenfließen. Nur
+                 die Flugstrecken-Detailseite nutzt diese Ansicht. -->
+            <com.highfly.logbook.RouteDirectionSankeyView
+                android:id="@+id/route_sankey"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:visibility="gone"
+                tools:visibility="visible" />
+
+            <!-- Zwei Kreisdiagramme nebeneinander: Reiseart und Reiseklasse
+                 der Flüge auf dieser Strecke. Ohne Legende (nebeneinander zu
+                 wenig Platz); die Farben sind dieselben wie in der
+                 Eintragsliste. Nur die Flugstrecken-Detailseite nutzt die
+                 Reihe. -->
+            <LinearLayout
+                android:id="@+id/route_pies_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <LinearLayout
+                    android:id="@+id/route_pie_type_col"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tv_route_pie_type_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="@string/tile_travel_type"
+                        android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+
+                    <com.highfly.logbook.PieChartView
+                        android:id="@+id/pie_route_type"
+                        android:layout_width="120dp"
+                        android:layout_height="120dp"
+                        android:layout_gravity="center_horizontal"
+                        android:layout_marginTop="4dp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/route_pie_class_col"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tv_route_pie_class_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="@string/tile_class"
+                        android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+
+                    <com.highfly.logbook.PieChartView
+                        android:id="@+id/pie_route_class"
+                        android:layout_width="120dp"
+                        android:layout_height="120dp"
+                        android:layout_gravity="center_horizontal"
+                        android:layout_marginTop="4dp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Zwei Kacheln unter den Diagrammen: links die Distanz (km, darunter
+                 um die Welt und zum Mond), rechts die Flugzeit (Stunden, darunter
+                 Tage und Monate). Die Kacheln entstehen aus item_stat_tile. Nur
+                 die Flugstrecken-Detailseite füllt die Reihe. -->
+            <LinearLayout
+                android:id="@+id/route_tiles_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal"
+                android:visibility="gone"
+                tools:visibility="visible" />
 
             <!-- Kennzahlen der Strecke: je Zeile ein Bild und die hochzählende
                  Zahl. Die Zeilen entstehen im Fragment aus item_route_stat und
@@ -245,6 +338,17 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:orientation="vertical" />
+
+            <!-- Letzter Flug auf dieser Strecke (Datum). Zeile aus
+                 item_route_stat, nur von der Flugstrecken-Detailseite gefüllt. -->
+            <LinearLayout
+                android:id="@+id/route_last_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:orientation="vertical"
+                android:visibility="gone"
+                tools:visibility="visible" />
 
             <!-- Nur die Reisebuddy-Detailseite nutzt diese beiden Reihen: oben
                  zwei Kacheln mit dem ersten und letzten gemeinsamen Flug (im
@@ -271,20 +375,56 @@
                 android:visibility="gone"
                 tools:visibility="visible" />
 
-            <!-- Liste aller Flüge, nur von der Flugzeug-Detailseite (Typ bzw.
-                 Registrierung) gefüllt: ein Zeitstrahl nach dem Vorbild der
-                 Layover-Detailseite, der jüngste Flug oben. Die anderen Nutzer
-                 dieses Layouts lassen Titel und Liste unsichtbar. -->
-            <TextView
-                android:id="@+id/tv_flight_list_title"
+            <!-- Kopfzeile der Flugliste: Aufklapp-Pfeile links UND rechts,
+                 Titel mittig (beide Pfeile gleich breit, daher exakt
+                 zentriert). Nur die Flugstrecken-Detailseite macht die Zeile
+                 antippar und klappt darüber die Liste auf und zu
+                 (iv_flight_list_toggle/iv_flight_list_toggle_end, startet
+                 zugeklappt); die übrigen Nutzer dieses Layouts
+                 (Flugzeug-Detailseite, Reisebuddy) zeigen Titel und Liste
+                 unverändert direkt an. -->
+            <LinearLayout
+                android:id="@+id/flight_list_header"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
-                android:text="@string/buddy_flight_list_title"
-                android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                android:textStyle="bold"
-                android:visibility="gone"
-                tools:visibility="visible" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/iv_flight_list_toggle"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="8dp"
+                    android:contentDescription="@string/flight_route_list_toggle_desc"
+                    android:src="@drawable/ic_expand"
+                    android:visibility="gone"
+                    app:tint="?attr/colorOnSurfaceVariant"
+                    tools:visibility="visible" />
+
+                <TextView
+                    android:id="@+id/tv_flight_list_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="@string/buddy_flight_list_title"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    tools:visibility="visible" />
+
+                <ImageView
+                    android:id="@+id/iv_flight_list_toggle_end"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginStart="8dp"
+                    android:contentDescription="@string/flight_route_list_toggle_desc"
+                    android:src="@drawable/ic_expand"
+                    android:visibility="gone"
+                    app:tint="?attr/colorOnSurfaceVariant"
+                    tools:visibility="visible" />
+            </LinearLayout>
 
             <FrameLayout
                 android:id="@+id/flight_list_root"
@@ -308,6 +448,18 @@
                     android:orientation="vertical" />
             </FrameLayout>
 
+            <!-- Erster Flug auf dieser Strecke (Datum), ganz unten auf der
+                 Seite. Zeile aus item_route_stat, nur von der Flugstrecken-
+                 Detailseite gefüllt. -->
+            <LinearLayout
+                android:id="@+id/route_first_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:orientation="vertical"
+                android:visibility="gone"
+                tools:visibility="visible" />
+
             <TextView
                 android:id="@+id/tv_empty"
                 android:layout_width="match_parent"
@@ -320,4 +472,50 @@
                 android:visibility="gone" />
         </LinearLayout>
     </ScrollView>
+
+    <!-- Overlay beim Antippen eines der beiden Kreisdiagramme: der Hintergrund
+         wird abgedunkelt (story_scrim) und das Diagramm erscheint groß in der
+         Mitte mit Legende (Beschriftung und Anzahl je Stück). Antippen des
+         Overlays klappt es wieder zu. Nur die Flugstrecken-Detailseite nutzt
+         es. -->
+    <FrameLayout
+        android:id="@+id/pie_overlay"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        tools:visibility="visible">
+
+        <View
+            android:id="@+id/pie_scrim"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/story_scrim" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_pie_overlay_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
+                android:textColor="?attr/colorOnSurface"
+                android:textStyle="bold"
+                tools:text="Reiseart" />
+
+            <com.highfly.logbook.PieChartView
+                android:id="@+id/pie_overlay_chart"
+                android:layout_width="260dp"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+    </FrameLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

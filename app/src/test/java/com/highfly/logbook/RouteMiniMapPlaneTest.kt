@@ -67,6 +67,56 @@ class RouteMiniMapPlaneTest {
     }
 
     @Test
+    fun rueckflugLinieLiegtWeiterUnten() {
+        // Die zweite Linie liegt um einen festen Anteil der Kartenhoehe
+        // unterhalb der Hinflug-Linie (Bildschirm-y nach unten).
+        assertEquals(
+            240f * RouteMiniMapView.RETURN_ROUTE_OFFSET_FRACTION,
+            RouteMiniMapView.returnRouteOffsetPx(240f),
+            0.001f
+        )
+        assertTrue(RouteMiniMapView.returnRouteOffsetPx(240f) > 0f)
+        assertEquals(0f, RouteMiniMapView.returnRouteOffsetPx(0f), 0.001f)
+    }
+
+    @Test
+    fun rueckflugLinieEndetInBeidenBadges() {
+        val max = RouteMiniMapView.returnRouteOffsetPx(240f)
+        // An beiden Enden (Abflug und Ziel) ist der Versatz 0: Die Linie
+        // muendet in die Dreilettercode-Badges.
+        assertEquals(0f, RouteMiniMapView.returnRouteOffsetAt(max, 0f), 0.001f)
+        assertEquals(0f, RouteMiniMapView.returnRouteOffsetAt(max, 1f), 0.001f)
+        // In der Mitte maximal, dazwischen monoton steigend und symmetrisch.
+        assertEquals(max, RouteMiniMapView.returnRouteOffsetAt(max, 0.5f), 0.001f)
+        assertEquals(
+            RouteMiniMapView.returnRouteOffsetAt(max, 0.25f),
+            RouteMiniMapView.returnRouteOffsetAt(max, 0.75f),
+            0.001f
+        )
+        assertTrue(RouteMiniMapView.returnRouteOffsetAt(max, 0.25f) > 0f)
+        assertTrue(RouteMiniMapView.returnRouteOffsetAt(max, 0.25f) < max)
+        // Ausserhalb der Strecke geklemmt: nie negativ, nie groesser als max.
+        assertEquals(0f, RouteMiniMapView.returnRouteOffsetAt(max, -1f), 0.001f)
+        assertEquals(0f, RouteMiniMapView.returnRouteOffsetAt(max, 2f), 0.001f)
+    }
+
+    @Test
+    fun hinUndRueckflugSindSymmetrisch() {
+        // Der Hinflug bekommt das negative Profil (nach oben versetzt), der
+        // Rueckflug das positive (nach unten): gleiche Staerke, gleiche
+        // Laenge, beide enden in den Badges.
+        val max = RouteMiniMapView.returnRouteOffsetPx(240f)
+        assertEquals(-max, RouteMiniMapView.returnRouteOffsetAt(-max, 0.5f), 0.001f)
+        for (f in listOf(0f, 0.1f, 0.25f, 0.5f, 0.75f, 0.9f, 1f)) {
+            assertEquals(
+                -RouteMiniMapView.returnRouteOffsetAt(-max, f),
+                RouteMiniMapView.returnRouteOffsetAt(max, f),
+                0.001f
+            )
+        }
+    }
+
+    @Test
     fun fortschrittZeigtImmerAufGueltigenStuetzpunkt() {
         // Am Anfang der erste, am Ende der letzte Punkt, dazwischen linear.
         assertEquals(0, RouteMiniMapView.progressIndex(49, 0f))

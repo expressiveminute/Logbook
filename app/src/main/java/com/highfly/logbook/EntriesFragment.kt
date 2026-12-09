@@ -23,13 +23,17 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.highfly.logbook.databinding.FragmentEntriesBinding
-import java.time.format.DateTimeFormatter
 
 class EntriesFragment : LogbookFragment(), ImeVisibilityAware, BackPressAware {
 
     private var _binding: FragmentEntriesBinding? = null
 
     private val binding get() = _binding!!
+
+    companion object {
+        /** Schlüssel der Freitextsuche im gespeicherten Instanzzustand. */
+        private const val KEY_SEARCH_QUERY = "searchQuery"
+    }
 
     private data class EntryFilter(
         val travelType: String = "",
@@ -76,6 +80,14 @@ class EntriesFragment : LogbookFragment(), ImeVisibilityAware, BackPressAware {
     /** Suchfeld rechts neben der Lupe offen oder zu. */
     private var searchActive = false
 
+    /**
+     * Inhalt des Freitextsuchfelds. Bleibt als Instanzfeld über das Bearbeiten
+     * eines Flugs und die Bordkarte hinweg erhalten (die Ansicht wird dabei
+     * neu aufgebaut) und zusätzlich im savedInstanceState, damit die Suche
+     * auch nach Prozess-Neustart wieder aktiv angezeigt wird.
+     */
+    private var searchQuery = ""
+
     private val searchHandler = Handler(Looper.getMainLooper())
     private var searchRunnable: Runnable? = null
 
@@ -96,10 +108,26 @@ class EntriesFragment : LogbookFragment(), ImeVisibilityAware, BackPressAware {
         binding.entriesList.adapter = adapter
         binding.entriesList.itemAnimator?.changeDuration = 0
         setupSearch()
+        // Eine aktive Freitextsuche wird nach dem Neuaufbau der Ansicht (z. B.
+        // Rückkehr vom Bearbeiten oder von der Bordkarte) wieder aufgeklappt.
+        restoreSearch(savedInstanceState)
         consumePresetAirport()
         updateFilterIcon()
         binding.tileEntryFilter.setOnClickListener { showFilterDialog() }
         setupBackArrow()
+        // Plus-Knopf wie auf dem Dashboard: schwebt über der Navigationsleiste.
+        binding.fabAddEntry.addBottomNavMargin()
+        binding.fabAddEntry.setOnClickListener {
+            findNavController().navigate(R.id.action_entries_to_add_entry)
+        }
+        // Scroll-Griff am rechten Rand: spiegelt die Scroll-Position, ist per
+        // Drag bedienbar und erscheint erst beim Scrollen (siehe FastScrollBar).
+        binding.fastScrollBar.bind(binding.entriesList)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_SEARCH_QUERY, searchQuery)
     }
 
     /**
@@ -212,6 +240,9 @@ class EntriesFragment : LogbookFragment(), ImeVisibilityAware, BackPressAware {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable) {
+                // Der Text wird sofort mitgenommen, damit er einen Ansichtswechsel
+                // (Bearbeiten, Bordkarte) überlebt - siehe restoreSearch.
+                searchQuery = s.toString()
                 searchRunnable?.let(searchHandler::removeCallbacks)
                 val runnable = Runnable { renderEntries() }
                 searchRunnable = runnable
@@ -265,10 +296,30 @@ class EntriesFragment : LogbookFragment(), ImeVisibilityAware, BackPressAware {
         }
     }
 
+    /**
+     * Stellt die Freitextsuche nach einem Neuaufbau der Ansicht wieder her:
+     * War eine Suche aktiv (Text im Feld), klappt sich das Feld wieder auf und
+     * zeigt den Text - ohne Tastatur. So bleibt nach dem Bearbeiten eines
+     * Flugs oder der Bordkarte sichtbar, dass ein Freitextfilter wirkt.
+     */
+    private fun restoreSearch(savedInstanceState: Bundle?) {
+        savedInstanceState?.getString(KEY_SEARCH_QUERY)?.let { searchQuery = it }
+        val query = searchQuery.trim()
+        if (query.isEmpty()) return
+        // Die Ansicht ist frisch aufgebaut, das Feld ist zugeklappt (GONE).
+        searchActive = false
+        openSearch(showKeyboard = false)
+        if (binding.etEntrySearch.text?.toString() != query) {
+            binding.etEntrySearch.setText(query)
+        }
+        renderEntries()
+    }
+
     /** Klappt das Suchfeld wieder zu und raeumt die Suche ab. */
     private fun closeSearch() {
         if (!searchActive) return
         searchActive = false
+        searchQuery = ""
         val field = binding.etEntrySearch
         field.clearFocus()
         hideKeyboard()
@@ -307,9 +358,11 @@ class EntriesFragment : LogbookFragment(), ImeVisibilityAware, BackPressAware {
     }
 
     private fun renderEntries() {
-        val query = binding.etEntrySearch.text?.toString()?.trim().orEmpty().lowercase()
+        val query = binding.etEntrySearch.text?.toString().orEmpty().trim()
         val visible = allEntries.filter { entry ->
-            val matchesQuery = query.isEmpty() || searchableText(entry).contains(query)
+            // Freitext über alle Felder kombiniert (Airline+Nummer, Strecke,
+            // Buddies, Kommentar, Muster, Datum ...), siehe EntrySearch.
+            val matchesQuery = EntrySearch.matches(entry, query)
             val matchesFilters = filtersMatch(entry)
             matchesQuery && matchesFilters
         }
@@ -377,21 +430,8 @@ class EntriesFragment : LogbookFragment(), ImeVisibilityAware, BackPressAware {
                 }
             }
         }
-    }
 
-    private fun searchableText(entry: LogbookEntry): String =
-        listOf(
-            entry.airline,
-            entry.flightNumber,
-            entry.fromAirport,
-            entry.toAirport,
-            entry.aircraftType,
-            entry.registration,
-            entry.comment,
-            entry.flightType,
-            entry.classType,
-            entry.date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")),
-        ).filterNotNull().joinToString(" ").lowercase()
+    }
 
     private fun filtersMatch(entry: LogbookEntry): Boolean {
         val travelFilter = activeFilters.travelType

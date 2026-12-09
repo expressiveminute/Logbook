@@ -48,10 +48,9 @@ class LayoverCountryMapView @JvmOverloads constructor(
     private val borderOverlay = OfflineBorderOverlay(context)
     private var loadThread: Thread? = null
 
+    /** Akzentfarbe des aktiven Schemas (bei LH #FF996800) für Strecke und Marker. */
     private val accentColor by lazy {
-        MaterialColors.getColor(
-            this, com.google.android.material.R.attr.colorPrimary
-        )
+        AirlineSchemes.accentColor(context)
     }
 
     /** Farbe für den Landhintergrund, wie die Weltkarte sie im Dunkelmodus nutzt. */
@@ -125,6 +124,7 @@ class LayoverCountryMapView @JvmOverloads constructor(
                     markerLon = marker.lon,
                     code = excerptCode.orEmpty(),
                     accent = accentColor,
+                    primary = AirlineSchemes.primaryColor(context),
                     labelColor = MaterialColors.getColor(
                         this, com.google.android.material.R.attr.colorOnSurface
                     ),
@@ -233,6 +233,7 @@ class LayoverCountryMapView @JvmOverloads constructor(
         private val markerLon: Double,
         private val code: String,
         private val accent: Int,
+        private val primary: Int,
         private val labelColor: Int,
         private val haloColor: Int,
         private val density: Float
@@ -257,7 +258,9 @@ class LayoverCountryMapView @JvmOverloads constructor(
             style = Paint.Style.FILL
         }
         private val badgeBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accent
+            // Marker-Punkt in der Primärfarbe des Schemas (wie die Badges auf
+            // der Weltkugel), die Land-Hervorhebung bleibt in der Akzentfarbe.
+            color = primary
             style = Paint.Style.FILL
         }
 

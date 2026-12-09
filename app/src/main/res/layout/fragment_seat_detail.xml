@@ -72,22 +72,25 @@
             android:orientation="vertical"
             android:paddingHorizontal="16dp">
 
-            <!-- Flugzeug-Schema mit Heatmap; ohne Kachelrand (strokeWidth 0,
-                 sonst zeichnet der Material3-Default-Card-Stil einen Strich). -->
+            <!-- Sitzplatz-Positionen: Fenster / Mittelsitz / Gang als eigene
+                 Zeilen mit Icon links und Anzahl rechts. -->
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_seat_positions"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
-                app:strokeWidth="0dp">
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="1dp">
 
-                <com.highfly.logbook.SeatHeatmapView
-                    android:id="@+id/seat_heatmap"
+                <LinearLayout
+                    android:id="@+id/seat_positions_container"
                     android:layout_width="match_parent"
-                    android:layout_height="480dp"
-                    android:layout_margin="8dp" />
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp" />
             </com.google.android.material.card.MaterialCardView>
 
             <!-- Kennzahlen der Sitzplätze. -->

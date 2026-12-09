@@ -138,8 +138,9 @@ object AirlineSchemes {
 
     /**
      * Aktive Akzentfarbe des Schemas: bei Airline-Schemas die Marken-Akzentfarbe
-     * ([Scheme.accentRes], z. B. das LH-Gold), bei den klassischen Akzentfarben
-     * ebenfalls das Theme-Primär.
+     * ([Scheme.accentRes], bei LH #FF996800 - derselbe Ton wie der FAB auf dem
+     * Dashboard; Ausnahme Bordkarte: dort #FFAD00), bei den klassischen
+     * Akzentfarben ebenfalls das Theme-Primär.
      */
     fun accentColor(context: Context): Int {
         val scheme = byKey(Settings.getAccentColor(context))

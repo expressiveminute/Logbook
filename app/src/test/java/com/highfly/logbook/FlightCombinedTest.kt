@@ -28,6 +28,24 @@ class FlightCombinedTest {
         assertEquals(Pair("LH", ""), FlightCombined.split("LH"))
     }
 
+    /**
+     * Die ersten beiden Zeichen sind immer der Code der Fluggesellschaft, auch
+     * wenn er aus Buchstabe und Ziffer besteht: "U2111" (easyJet) zerlegt in
+     * "U2" / "111", nicht in "U" / "2111".
+     */
+    @Test
+    fun codeAusBuchstabeUndZifferWirdZusammengehalten() {
+        assertEquals(Pair("U2", "111"), FlightCombined.split("U2111"))
+        assertEquals(Pair("U2", "111"), FlightCombined.split("U2 111"))
+        assertEquals(Pair("U2", "8"), FlightCombined.split("u28"))
+        assertEquals(Pair("9W", "123"), FlightCombined.split("9W123"))
+        assertEquals(Pair("9W", "123"), FlightCombined.split("9w 123"))
+        assertEquals(Pair("2A", "345"), FlightCombined.split("2A345"))
+        // Reine Ziffern am Anfang bleiben eine Nummer ohne Gesellschaft.
+        assertEquals(Pair("", "400"), FlightCombined.split("400"))
+        assertEquals(Pair("", "400A"), FlightCombined.split("400A"))
+    }
+
     /** Bestandsdaten: Eine laengere Fluggesellschaft wird nicht zerschnitten. */
     @Test
     fun bestandsdatenBleibenUnveraendert() {
@@ -69,6 +87,16 @@ class FlightCombinedTest {
         assertEquals("DLH 220", FlightCombined.normalizeTyped("DLH220"))
         // Die Grossbuchstaben setzt die Tastatur, nicht der Trenner.
         assertEquals("lh 400", FlightCombined.normalizeTyped("lh400"))
+    }
+
+    /** Auch bei Buchstabe-plus-Ziffer-Code kommt das Leerzeichen von selbst. */
+    @Test
+    fun LeerzeichenNachBuchstabeZifferCode() {
+        assertEquals("U2 111", FlightCombined.normalizeTyped("U2111"))
+        // Die Grossbuchstaben setzt die Tastatur, nicht der Trenner.
+        assertEquals("u2 1", FlightCombined.normalizeTyped("u21"))
+        assertEquals("9W 123", FlightCombined.normalizeTyped("9W123"))
+        assertEquals("U2", FlightCombined.normalizeTyped("U2"))
     }
 
     @Test
@@ -114,6 +142,14 @@ class FlightCombinedTest {
         assertEquals(Pair("LH 400", 6), FlightCombined.capitalizeTyped("LH 400"))
         assertEquals(Pair("400", 3), FlightCombined.capitalizeTyped("400"))
         assertEquals(Pair("", 0), FlightCombined.capitalizeTyped(""))
+    }
+
+    /** Buchstabe-plus-Ziffer-Code wird gross geschrieben, der Cursor steht dahinter. */
+    @Test
+    fun buchstabeZifferCodeGrossUndCursorStehtDahinter() {
+        assertEquals(Pair("U2", 2), FlightCombined.capitalizeTyped("u2"))
+        assertEquals(Pair("U2 111", 6), FlightCombined.capitalizeTyped("u2 111"))
+        assertEquals(Pair("9W123", 2), FlightCombined.capitalizeTyped("9w123"))
     }
 
     /** Die Nummer des Rückflugs ist immer die des Hinflugs plus eins. */

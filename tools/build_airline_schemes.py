@@ -23,7 +23,11 @@ Pro Airline gelten drei Markenfarben (Primär P, Sekundär S, Akzent A):
   Kompass, Berge, Globuslinien): Attribut tileChartColor = S, gegen die
   Seitenoberflaeche kontrastkorrigiert (Tag/Nacht getrennt generiert).
 - Theme colorPrimary-Familie (Akzentverhebungen): abgeleitet von A.
-- Theme colorSecondary-Familie: abgeleitet von P.
+- Theme colorSecondary-Familie: abgeleitet von P; das Container-Paar
+  (secondary_container / on_secondary_container) ist exakt P samt
+  Kontrastfarbe, damit alle Flächen, die sonst das Sekundär-Container-Blau
+  zeigen (Tonal-Buttons wie die Jahreswahl der Discovery-Seite, Kacheln,
+  Buddy-Chips), im Airline-Schema in der Primärfarbe erscheinen.
 - Theme colorTertiary-Familie: entsättigte Variante von P.
 """
 
@@ -31,8 +35,11 @@ import colorsys
 import os
 
 # key, IATA-Code, Anzeigename, Primär, Sekundär, Akzent
+# LH-Akzent bewusst #996800 (Nacht-Container-Ton, gleicher Ton wie der FAB auf
+# dem Dashboard, besserer Kontrast als #FFAD00). Ausnahme: Die Bordkarte traegt
+# bei LH weiterhin #FFAD00 (airline_lh_boarding_gold in colors.xml).
 AIRLINES = [
-    ("lh", "LH", "Lufthansa",         "#05164D", "#FFFFFF", "#FFAD00"),
+    ("lh", "LH", "Lufthansa",         "#05164D", "#FFFFFF", "#996800"),
     ("lx", "LX", "Swiss",             "#CC0000", "#FFFFFF", "#B9969D"),
     ("wk", "WK", "Edelweiss",         "#001973", "#D70032", "#FFC82D"),
     ("os", "OS", "Austrian Airlines", "#D81E05", "#FFFFFF", "#000000"),
@@ -135,8 +142,11 @@ def day_roles(primary, accent):
         "on_primary_container": tone(accent, 0.12),
         "secondary": secondary,
         "on_secondary": on_color(secondary),
-        "secondary_container": tone(primary, 0.92),
-        "on_secondary_container": tone(primary, 0.12),
+        # Container-Paar = Marken-Primärfarbe samt Kontrastfarbe: Flächen mit
+        # colorSecondaryContainer (Tonal-Buttons, Kacheln, Chips) stehen im
+        # Airline-Schema in der Primärfarbe, nicht in einem abgeleiteten Blau.
+        "secondary_container": primary,
+        "on_secondary_container": on_color(primary),
         "tertiary": tone(tertiary_base, 0.55),
         "on_tertiary": on_color(tone(tertiary_base, 0.55)),
         "tertiary_container": tone(tertiary_base, 0.92),
@@ -157,8 +167,10 @@ def night_roles(primary, accent):
         "on_primary_container": tone(accent, 0.90),
         "secondary": tone(primary, 0.80),
         "on_secondary": tone(primary, 0.15),
-        "secondary_container": tone(primary, 0.30),
-        "on_secondary_container": tone(primary, 0.90),
+        # Container-Paar = Marken-Primärfarbe samt Kontrastfarbe (siehe
+        # Tag-Modus): das Sekundär-Container-Blau entfällt im Airline-Schema.
+        "secondary_container": primary,
+        "on_secondary_container": on_color(primary),
         "tertiary": tone(tertiary_base, 0.80),
         "on_tertiary": tone(tertiary_base, 0.15),
         "tertiary_container": tone(tertiary_base, 0.30),

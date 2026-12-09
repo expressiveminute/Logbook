@@ -483,7 +483,12 @@ stark vernetzte zuletzt oben via `connections`, damit Hubs bei Überlappung oben
 Tippt man einen Code an, treten die nicht mit ihm verbundenen gräulich zurück und werden stark
 gedimmt (`Content.reached` über `MapSelection.connected`, Deckkraft `MUTED_BADGE_*_ALPHA`), die
 verbundenen werden fett betont und liegen in der Zeichenreihenfolge über allen anderen
-(gräulich → betont → ausgewählt), der ausgewählte bekommt einen Akzent-Außenrahmen. **Beschriftungsstufen je Zoom** (`GlobeView.labelTier`, Zoom-Knopf =
+(gräulich → betont → ausgewählt), der ausgewählte bekommt einen Akzent-Außenrahmen.
+**Einheitliche Karten-Farbregel für alle Karten der App** (Weltkugel, 2D-Weltkarte,
+`RouteMiniMapView`, `CountryRouteMapView`, `LayoverCountryMapView`): Dreilettercode-Badges /
+Flughafenpunkte immer in der **Primärfarbe** des aktiven Schemas
+(`AirlineSchemes.primaryColor`), Flugrouten, Spuren und Flugzeuge immer in der
+**Akzentfarbe** (`AirlineSchemes.accentColor`, bei LH `#FF996800`). **Beschriftungsstufen je Zoom** (`GlobeView.labelTier`, Zoom-Knopf =
 Faktor 1,6): ab ca. 3× Plus (Maßstab erstmals 500 km, `ZOOM_COUNTRY_LABELS`) Ländernamen
 (`CountryShapes.Country.nameDe/nameEn` am Label-Anker, große Länder zuerst) und Hauptstädte
 (**unterstrichen** wie auf der Weltkarte); ab ca. 5× Plus (`ZOOM_CITIES`, Maßstab ~1.250 km)
@@ -1002,33 +1007,25 @@ gegen die halbe Breite, bei **Nord und Süd** gegen die halbe Höhe (der Code st
 unter dem Buchstaben, nicht daneben). Ohne die Höhen-Schranke landete der Nord/Süd-Code knapp
 außerhalb der Ansicht, obwohl er waagerecht mittig saß.
 
-## Seite „Sitzplatz" – Flugzeugschema mit Heatmap
+## Seite „Sitzplatz" – Positionen mit Icons
 
 Die Kachel *Sitzplatz* (Icon `ic_seat_place`) öffnet `SeatDetailFragment` (`fragment_seat_detail.xml`):
-oben das Schema eines Flugzeugs von oben (`SeatHeatmapView`) mit einer Heatmap der erfassten
-Sitzplätze, darunter die Kennzahlen (Anzahl, häufigster Platz, Fenster-/Gang-Anteil,
-durchschnittliche Position). Grundlage ist dieselbe Auswahl wie die Kachel selbst: der
-**Flugart-Filter** gilt (`DashboardStats.flightTypeEntries`), der **Zeitraum-Filter des Dashboards
-nicht** – die Seite wertet alle Jahre aus. Das Kabinenlayout ist das häufigste unter den Einträgen
-mit Sitzplatz (`AircraftLayout.mostCommonLayout`, Fallback `AircraftLayout.DEFAULT`).
+oben eine Kachel mit den erfassten Sitzplätzen nach Position gruppiert – **Fenster, Mittelsitz und
+Gang als drei Zeilen untereinander**, jede Zeile aus `item_seat_position.xml`: links das Icon
+(`ic_seat_window`/`ic_seat_middle`/`ic_seat_aisle` – eine Sitzreihe A B C von oben mit Fensterleiste
+und gestricheltem Gang, der betroffene Sitz in `?attr/colorPrimary`, die übrigen in `?attr/colorOutline`),
+daneben die Beschriftung, rechts die Anzahl in der Akzentfarbe. Darunter die Kennzahlen-Karte (Anzahl,
+häufigster Platz, Fenster-/Gang-Anteil, durchschnittliche Position). Grundlage ist dieselbe Auswahl
+wie die Kachel selbst: der **Flugart-Filter** gilt (`DashboardStats.flightTypeEntries`), der
+**Zeitraum-Filter des Dashboards nicht** – die Seite wertet alle Jahre aus. Das Kabinenlayout ist das
+häufigste unter den Einträgen mit Sitzplatz (`AircraftLayout.mostCommonLayout`, Fallback
+`AircraftLayout.DEFAULT`).
 
-`AircraftLayout` kennt die Layouts gängiger Typen (Reihenzahl, Klassenabschnitte, Sitzbuchstaben,
-Gänge; A ist immer links am Fenster, rechter Fensterplatz F bei 3+3 bzw. K bei 3+4+3). Das Schema
-zeichnet abgerundete Nase und Heck (Kontrollpunkte senkrecht über den Seiten, dadurch nahtloser
-Übergang in den geraden Rumpf), gepfeilte Tragflächen und Leitwerk im Stil von `ic_flight`. Die
-Kabine ist in Klassenabschnitte geteilt und dezent mit den Klassenfarben gefüllt; nicht belegte
-Reihen (z. B. 12–14 bei der A330) werden ausgeblendet, damit die Abstände zwischen den Klassen
-gleich groß sind, und beschriftet werden nur Klassen mit erfassten Sitzplätzen.
-
-Jeder Sitzplatz erscheint als Heatmap-Fläche (solider Kern mit weichem Rand, 3-Stopp-RadialGradient;
-die Häufigkeit skaliert Deckkraft und Radius). Die Platzierung respektiert die Relationen der
-Reihen: Die Klasse des Eintrags bestimmt den Klassenbereich (Reihe 20A in Business auf einer A320
-landet im Business-Bereich), Reihen in einer Lücke gehören zum Abschnitt davor. Alle Sitzplätze
-eines Bereichs werden proportional auf dessen Reihen verteilt, mit einem halben Reihenabstand zum
-Rand – Reihenfolge und Abstandsverhältnisse bleiben erhalten, kein Punkt verlässt den
-Klassenbereich. Die reine Platzierungslogik (`sectionIndexFor`, `relativeRowPosition`) steht ohne
-Android im Companion von `SeatHeatmapView` (geprüft von `SeatHeatmapViewTest`); die Auswertung der
-Sitzplätze in `SeatStats` (geprüft von `SeatStatsTest`).
+`AircraftLayout` kennt die Layouts gängiger Typen (Reihenzahl, Sitzbuchstaben, Gänge; A ist immer
+links am Fenster, rechter Fensterplatz F bei 3+3 bzw. K bei 3+4+3, Gangbuchstaben je nach
+`aisleAfter`). Jeder geparste Platz landet in genau einer Kategorie: Fenster (`Seat.isWindow`), Gang
+(`Seat.isAisle`) oder Mittelsitz (`Seat.isMiddle` = beides nicht) – gezählt in `SeatStats.Summary`
+(`windowCount`/`middleCount`/`aisleCount`, geprüft von `SeatStatsTest`).
 
 ## Homebase
 
@@ -1100,7 +1097,8 @@ des Achievements-Zeitstrahls und eine erreichte Kachel der Achievements-Übersic
 `action_achievements_grid_to_boarding_pass` mit `entryId`; Eintrag wird über
 `LogbookRepository.getEntry`
 geladen). Die Seite ist als Bordkarte gestaltet: Hintergrund ist die **Primärfarbe** des aktiven
-Airline-Schemas, **außer bei LH — dort die Akzentfarbe (Gold)**; ohne Airline-Schema
+Airline-Schemas, **außer bei LH — dort fest das Gold `#FFAD00`** (`airline_lh_boarding_gold`;
+Ausnahme, denn die Akzentfarbe des LH-Schemas ist `#FF996800`); ohne Airline-Schema
 `colorPrimaryContainer`. Textfarbe ist Schwarz/Weiß je nach Kontrast (`BoardingPassLogic.onColor`).
 Aufbau von oben: Airline-Logo in weißem Kreis (`bg_boarding_pass_logo.xml`) + Flugnummer in
 Logogröße (Airline auf IATA aufgelöst via `AirlineCatalog.resolve`, „DLH“ → „LH 2058“), rechts
@@ -1421,8 +1419,10 @@ die Karte darüber endet über ihr und hebt die FABs mit an), `CountryDetailFrag
 Leiste.
 
 Die Tabs liegen als **gleichmäßig über die Leiste verteilte Zellen** (Prinzip der schwebenden
-Toolbar): Der ausgewählte Tab ist die breite **Indikator-Pill** (`colorPrimaryContainer`, 48 dp
-hoch) mit Icon und Beschriftung nebeneinander, die übrigen schmalen Icon-Zellen (48 dp). Zwischen
+Toolbar): Der ausgewählte Tab ist die breite **Indikator-Pill** in der Akzentfarbe des aktiven
+Farbschemas ([AirlineSchemes.accentColor], 48 dp hoch; bei LH `#FF996800` – derselbe Ton wie der
+FAB auf dem Dashboard; Icon/Beschriftung in der Kontrastfarbe wie auf der Bordkarte – bei LH Weiss) mit Icon und
+Beschriftung nebeneinander, die übrigen schmalen Icon-Zellen (48 dp). Zwischen
 allen Zellen und an beiden Rändern liegt derselbe Abstand, sodass die Icons die ganze Leiste
 gleichmäßig ausfüllen statt in der Mitte zusammengedrängt mit großen Lücken an den Seiten.
 Reicht der Platz nicht, rücken die Zellen zusammen (Abstand 0) und die Zeile wird zentriert, damit

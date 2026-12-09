@@ -142,10 +142,14 @@ class CountryRouteMapView @JvmOverloads constructor(
         }
     }
 
+    /** Akzentfarbe des aktiven Schemas (bei LH #FF996800) für Strecke und Flugzeug. */
     private val accentColor by lazy {
-        MaterialColors.getColor(
-            this, com.google.android.material.R.attr.colorPrimary
-        )
+        AirlineSchemes.accentColor(context)
+    }
+
+    /** Primärfarbe des aktiven Schemas (bei LH #05164D) für die Flughafen-Badges. */
+    private val primaryColor by lazy {
+        AirlineSchemes.primaryColor(context)
     }
 
     /** Grau für die zurücktretenden Verbindungen bei aktiver Auswahl. */
@@ -433,6 +437,7 @@ class CountryRouteMapView @JvmOverloads constructor(
                 domestic = domestic,
                 international = international,
                 accent = accentColor,
+                primary = primaryColor,
                 muted = mutedColor,
                 density = resources.displayMetrics.density,
                 selection = selectedAirport,
@@ -576,6 +581,7 @@ class CountryRouteMapView @JvmOverloads constructor(
         private val domestic: List<RouteLine>,
         private val international: List<RouteLine>,
         private val accent: Int,
+        private val primary: Int,
         private val muted: Int,
         private val density: Float,
         private val selection: String?,
@@ -638,7 +644,9 @@ class CountryRouteMapView @JvmOverloads constructor(
             isFakeBoldText = true
         }
         private val badgeFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accent
+            // Dreilettercode-Badges in der Primärfarbe des Schemas (wie auf der
+            // Weltkugel), nicht in der Akzentfarbe.
+            color = primary
             alpha = 235
             style = Paint.Style.FILL
         }
@@ -1157,7 +1165,7 @@ class CountryRouteMapView @JvmOverloads constructor(
             }
             val fillPaint = if (dimmed) dimmedBadgeFill else badgeFill
             val ringPaint = if (dimmed) dimmedBadgeRing else badgeRing
-            badgeLabel.color = readableOn(if (dimmed) muted else accent)
+            badgeLabel.color = readableOn(if (dimmed) muted else primary)
             badgeLabel.alpha = if (dimmed) 150 else 255
             canvas.drawRoundRect(left, top, left + badgeWidth, top + badgeHeight, radius, radius, fillPaint)
             canvas.drawRoundRect(left, top, left + badgeWidth, top + badgeHeight, radius, radius, ringPaint)

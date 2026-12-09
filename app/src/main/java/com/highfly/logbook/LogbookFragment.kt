@@ -161,11 +161,10 @@ abstract class LogbookFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         restoreScrollStates(view)
-        // Im Airline-Schema wären Kacheln mit colorSecondaryContainer ein
-        // unruhiges Blau - dort durch die Marken-Primärfarbe ersetzen. Kacheln,
-        // die das Fragment danach selbst einfärbt (z. B. Layover, Reiseart),
-        // überschreiben das wieder.
-        DashboardTileColors.replaceSecondaryCards(view)
+        // Kacheln mit colorSecondaryContainer brauchen keine Nachbehandlung:
+        // Im Airline-Schema ist das Container-Paar per Theme-Overlay die
+        // Marken-Primärfarbe (siehe tools/build_airline_schemes.py), bei
+        // klassischen Akzentfarben die Akzent-Containerfarbe.
     }
 
     override fun onPause() {

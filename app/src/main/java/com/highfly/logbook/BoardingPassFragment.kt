@@ -225,14 +225,16 @@ class BoardingPassFragment : LogbookFragment() {
         val backgroundColor: Int
         val textColor: Int
         if (scheme != null) {
-            backgroundColor = ContextCompat.getColor(
-                context,
-                if (BoardingPassLogic.backgroundKind(scheme.key) == "accent") {
-                    scheme.accentRes
-                } else {
-                    scheme.tileBackgroundRes
-                }
-            )
+            backgroundColor = when {
+                // Ausnahme LH: die Bordkarte bleibt Gold (#FFAD00), auch wenn
+                // die Akzentfarbe des Schemas #FF996800 ist.
+                scheme.key == BoardingPassLogic.LH_KEY ->
+                    ContextCompat.getColor(context, R.color.airline_lh_boarding_gold)
+                BoardingPassLogic.backgroundKind(scheme.key) == "accent" ->
+                    ContextCompat.getColor(context, scheme.accentRes)
+                else ->
+                    ContextCompat.getColor(context, scheme.tileBackgroundRes)
+            }
             // Bei LH steht die Schrift bewusst weiß auf dem Gold.
             textColor = BoardingPassLogic.textColorFor(scheme?.key, backgroundColor)
         } else {

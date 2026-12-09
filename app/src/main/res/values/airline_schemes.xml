@@ -6,20 +6,20 @@ Nach Aenderung an den Airline-Farben das Skript neu laufen lassen. -->
     <!-- Lufthansa (LH) -->
     <color name="airline_lh_brand_primary">#FF05164D</color>
     <color name="airline_lh_brand_secondary">#FFFFFFFF</color>
-    <color name="airline_lh_brand_accent">#FFFFAD00</color>
+    <color name="airline_lh_brand_accent">#FF996800</color>
     <!-- Dashboard-Kacheln: Primär als Grundfarbe, Sekundär als Schrift -->
     <color name="airline_lh_tile_bg">#FF05164D</color>
     <color name="airline_lh_tile_text">#FFFFFFFF</color>
     <color name="airline_lh_tile_text_dim">#B3FFFFFF</color>
     <color name="airline_lh_tile_chart">#FF737373</color>
-    <color name="airline_lh_primary">#FFFFAD00</color>
-    <color name="airline_lh_on_primary">#FF000000</color>
+    <color name="airline_lh_primary">#FF996800</color>
+    <color name="airline_lh_on_primary">#FFFFFFFF</color>
     <color name="airline_lh_primary_container">#FFFFF2D6</color>
     <color name="airline_lh_on_primary_container">#FF3D2A00</color>
     <color name="airline_lh_secondary">#FF05164D</color>
     <color name="airline_lh_on_secondary">#FFFFFFFF</color>
-    <color name="airline_lh_secondary_container">#FFD9E1FD</color>
-    <color name="airline_lh_on_secondary_container">#FF041039</color>
+    <color name="airline_lh_secondary_container">#FF05164D</color>
+    <color name="airline_lh_on_secondary_container">#FFFFFFFF</color>
     <color name="airline_lh_tertiary">#FF697AB0</color>
     <color name="airline_lh_on_tertiary">#FF000000</color>
     <color name="airline_lh_tertiary_container">#FFE4E7F1</color>
@@ -40,8 +40,8 @@ Nach Aenderung an den Airline-Farben das Skript neu laufen lassen. -->
     <color name="airline_lx_on_primary_container">#FF25181B</color>
     <color name="airline_lx_secondary">#FFCC0000</color>
     <color name="airline_lx_on_secondary">#FFFFFFFF</color>
-    <color name="airline_lx_secondary_container">#FFFFD6D6</color>
-    <color name="airline_lx_on_secondary_container">#FF3D0000</color>
+    <color name="airline_lx_secondary_container">#FFCC0000</color>
+    <color name="airline_lx_on_secondary_container">#FFFFFFFF</color>
     <color name="airline_lx_tertiary">#FFB46464</color>
     <color name="airline_lx_on_tertiary">#FF000000</color>
     <color name="airline_lx_tertiary_container">#FFF2E3E3</color>
@@ -62,8 +62,8 @@ Nach Aenderung an den Airline-Farben das Skript neu laufen lassen. -->
     <color name="airline_wk_on_primary_container">#FF3D2D00</color>
     <color name="airline_wk_secondary">#FF001973</color>
     <color name="airline_wk_on_secondary">#FFFFFFFF</color>
-    <color name="airline_wk_secondary_container">#FFD6DFFF</color>
-    <color name="airline_wk_on_secondary_container">#FF000D3D</color>
+    <color name="airline_wk_secondary_container">#FF001973</color>
+    <color name="airline_wk_on_secondary_container">#FFFFFFFF</color>
     <color name="airline_wk_tertiary">#FF6476B4</color>
     <color name="airline_wk_on_tertiary">#FF000000</color>
     <color name="airline_wk_tertiary_container">#FFE3E7F2</color>
@@ -84,8 +84,8 @@ Nach Aenderung an den Airline-Farben das Skript neu laufen lassen. -->
     <color name="airline_os_on_primary_container">#FF1F1F1F</color>
     <color name="airline_os_secondary">#FFD81E05</color>
     <color name="airline_os_on_secondary">#FFFFFFFF</color>
-    <color name="airline_os_secondary_container">#FFFEDCD7</color>
-    <color name="airline_os_on_secondary_container">#FF3C0801</color>
+    <color name="airline_os_secondary_container">#FFD81E05</color>
+    <color name="airline_os_on_secondary_container">#FFFFFFFF</color>
     <color name="airline_os_tertiary">#FFB36F66</color>
     <color name="airline_os_on_tertiary">#FF000000</color>
     <color name="airline_os_tertiary_container">#FFF1E5E4</color>
@@ -106,8 +106,8 @@ Nach Aenderung an den Airline-Farben das Skript neu laufen lassen. -->
     <color name="airline_ew_on_primary_container">#FF00313D</color>
     <color name="airline_ew_secondary">#FF871C54</color>
     <color name="airline_ew_on_secondary">#FFFFFFFF</color>
-    <color name="airline_ew_secondary_container">#FFF8DDEB</color>
-    <color name="airline_ew_on_secondary_container">#FF330B20</color>
+    <color name="airline_ew_secondary_container">#FF871C54</color>
+    <color name="airline_ew_on_secondary_container">#FFFFFFFF</color>
     <color name="airline_ew_tertiary">#FFA7728D</color>
     <color name="airline_ew_on_tertiary">#FF000000</color>
     <color name="airline_ew_tertiary_container">#FFEFE6EB</color>
@@ -128,8 +128,8 @@ Nach Aenderung an den Airline-Farben das Skript neu laufen lassen. -->
     <color name="airline_vl_on_primary_container">#FF141C29</color>
     <color name="airline_vl_secondary">#FF05164D</color>
     <color name="airline_vl_on_secondary">#FFFFFFFF</color>
-    <color name="airline_vl_secondary_container">#FFD9E1FD</color>
-    <color name="airline_vl_on_secondary_container">#FF041039</color>
+    <color name="airline_vl_secondary_container">#FF05164D</color>
+    <color name="airline_vl_on_secondary_container">#FFFFFFFF</color>
     <color name="airline_vl_tertiary">#FF697AB0</color>
     <color name="airline_vl_on_tertiary">#FF000000</color>
     <color name="airline_vl_tertiary_container">#FFE4E7F1</color>
@@ -150,8 +150,8 @@ Nach Aenderung an den Airline-Farben das Skript neu laufen lassen. -->
     <color name="airline_4y_on_primary_container">#FF3D3100</color>
     <color name="airline_4y_secondary">#FF1E73AF</color>
     <color name="airline_4y_on_secondary">#FFFFFFFF</color>
-    <color name="airline_4y_secondary_container">#FFDCEDF9</color>
-    <color name="airline_4y_on_secondary_container">#FF092234</color>
+    <color name="airline_4y_secondary_container">#FF1E73AF</color>
+    <color name="airline_4y_on_secondary_container">#FFFFFFFF</color>
     <color name="airline_4y_tertiary">#FF7091A9</color>
     <color name="airline_4y_on_tertiary">#FF000000</color>
     <color name="airline_4y_tertiary_container">#FFE6EBF0</color>
@@ -172,8 +172,8 @@ Nach Aenderung an den Airline-Farben das Skript neu laufen lassen. -->
     <color name="airline_en_on_primary_container">#FF00223D</color>
     <color name="airline_en_secondary">#FF0093A8</color>
     <color name="airline_en_on_secondary">#FF000000</color>
-    <color name="airline_en_secondary_container">#FFD6FAFF</color>
-    <color name="airline_en_on_secondary_container">#FF00363D</color>
+    <color name="airline_en_secondary_container">#FF0093A8</color>
+    <color name="airline_en_on_secondary_container">#FF000000</color>
     <color name="airline_en_tertiary">#FF64AAB4</color>
     <color name="airline_en_on_tertiary">#FF000000</color>
     <color name="airline_en_tertiary_container">#FFE3F0F2</color>
@@ -194,8 +194,8 @@ Nach Aenderung an den Airline-Farben das Skript neu laufen lassen. -->
     <color name="airline_az_on_primary_container">#FF3A0904</color>
     <color name="airline_az_secondary">#FF01683C</color>
     <color name="airline_az_on_secondary">#FFFFFFFF</color>
-    <color name="airline_az_secondary_container">#FFD7FFEE</color>
-    <color name="airline_az_on_secondary_container">#FF013D23</color>
+    <color name="airline_az_secondary_container">#FF01683C</color>
+    <color name="airline_az_on_secondary_container">#FFFFFFFF</color>
     <color name="airline_az_tertiary">#FF65B492</color>
     <color name="airline_az_on_tertiary">#FF000000</color>
     <color name="airline_az_tertiary_container">#FFE4F2EC</color>
@@ -216,8 +216,8 @@ Nach Aenderung an den Airline-Farben das Skript neu laufen lassen. -->
     <color name="airline_sn_on_primary_container">#FF3D000B</color>
     <color name="airline_sn_secondary">#FF051446</color>
     <color name="airline_sn_on_secondary">#FFFFFFFF</color>
-    <color name="airline_sn_secondary_container">#FFD9E1FC</color>
-    <color name="airline_sn_on_secondary_container">#FF041039</color>
+    <color name="airline_sn_secondary_container">#FF051446</color>
+    <color name="airline_sn_on_secondary_container">#FFFFFFFF</color>
     <color name="airline_sn_tertiary">#FF697AAF</color>
     <color name="airline_sn_on_tertiary">#FF000000</color>
     <color name="airline_sn_tertiary_container">#FFE4E7F1</color>
@@ -238,8 +238,8 @@ Nach Aenderung an den Airline-Farben das Skript neu laufen lassen. -->
     <color name="airline_tp_on_primary_container">#FF390406</color>
     <color name="airline_tp_secondary">#FF97AB21</color>
     <color name="airline_tp_on_secondary">#FF000000</color>
-    <color name="airline_tp_secondary_container">#FFF4F8DD</color>
-    <color name="airline_tp_on_secondary_container">#FF2D330A</color>
+    <color name="airline_tp_secondary_container">#FFBFD730</color>
+    <color name="airline_tp_on_secondary_container">#FF000000</color>
     <color name="airline_tp_tertiary">#FFA0A771</color>
     <color name="airline_tp_on_tertiary">#FF000000</color>
     <color name="airline_tp_tertiary_container">#FFEEEFE6</color>

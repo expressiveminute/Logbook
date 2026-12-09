@@ -617,33 +617,6 @@ object DashboardTileColors {
     private fun primaryCardTextColor(color: Int, context: Context): Int =
         BoardingPassLogic.textColorFor(Settings.getAccentColor(context), color)
 
-    /**
-     * Ersetzt im Airline-Schema die Kachel-Hintergründe aus
-     * `colorSecondaryContainer` (das dort ein unruhiges Blau ist) durch die
-     * Marken-Primärfarbe. Bei klassischen Akzentfarben bleibt alles unverändert.
-     * Greift nur auf MaterialCardViews, deren Hintergrund exakt die
-     * Sekundär-Containerfarbe ist.
-     */
-    fun replaceSecondaryCards(root: android.view.View) {
-        val context = root.context
-        if (AirlineSchemes.byKey(Settings.getAccentColor(context)) == null) return
-        val secondary = MaterialColors.getColor(
-            root, com.google.android.material.R.attr.colorSecondaryContainer
-        )
-        val primary = AirlineSchemes.primaryColor(context)
-        fun walk(view: android.view.View) {
-            if (view is MaterialCardView &&
-                view.cardBackgroundColor?.defaultColor == secondary
-            ) {
-                view.setCardBackgroundColor(primary)
-            }
-            if (view is android.view.ViewGroup) {
-                for (i in 0 until view.childCount) walk(view.getChildAt(i))
-            }
-        }
-        walk(root)
-    }
-
     private fun recolorTexts(root: android.view.View, color: Int) {
         if (root is TextView) root.setTextColor(color)
         if (root is android.view.ViewGroup) {

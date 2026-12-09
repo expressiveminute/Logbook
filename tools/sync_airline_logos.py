@@ -83,7 +83,11 @@ def convert(source, target):
 
 def sync(manual_dir, airlines, liveries_dir):
     """Alle manuellen Logos installieren und die file-Felder setzen."""
-    by_iata = {a["iata"].upper(): a for a in airlines}
+    # Wie in der App (AirlineCatalog.putIfAbsent) gewinnt bei mehreren
+    # Eintraegen zum selben IATA-Code der erste (kanonische) Eintrag.
+    by_iata = {}
+    for a in airlines:
+        by_iata.setdefault(a["iata"].upper(), a)
     installed = []
     seen = {}
     for name in sorted(os.listdir(manual_dir)):

@@ -199,6 +199,86 @@ class ChartDataFlightRouteTest {
         assertEquals(1, ChartData.flightRouteRank(entries, "FRA-JFK", ChartData.FlightRouteSort.ANZAHL))
     }
 
+    @Test
+    fun canonicalRouteKey_bothDirectionsOpenTheSamePage() {
+        // "FRA-JFK" und "JFK-FRA" liefern denselben kanonischen Schlüssel.
+        assertEquals("FRA-JFK", ChartData.canonicalRouteKey("FRA-JFK", null))
+        assertEquals("FRA-JFK", ChartData.canonicalRouteKey("JFK-FRA", null))
+        // Der zusammengefasste Balken "FRA-JFK-FRA" ebenso.
+        assertEquals("FRA-JFK", ChartData.canonicalRouteKey("FRA-JFK-FRA", null))
+        assertEquals("FRA-JFK", ChartData.canonicalRouteKey("JFK-FRA-JFK", null))
+        // Ohne Paar bleibt der Schlüssel leer.
+        assertEquals("", ChartData.canonicalRouteKey("", null))
+        assertEquals("", ChartData.canonicalRouteKey(null, null))
+        assertEquals("", ChartData.canonicalRouteKey("FRA", null))
+    }
+
+    @Test
+    fun canonicalRouteKey_putsHomebaseFirst() {
+        // Homebase FRA: egal welche Richtung angetippt wurde, steht FRA vorn.
+        assertEquals("FRA-JFK", ChartData.canonicalRouteKey("JFK-FRA", "FRA"))
+        assertEquals("FRA-JFK", ChartData.canonicalRouteKey("FRA-JFK", "FRA"))
+        assertEquals("FRA-JFK", ChartData.canonicalRouteKey("FRA-JFK-FRA", "fra"))
+        // Homebase nicht in der Strecke: alphabetisch, damit es eindeutig bleibt.
+        assertEquals("JFK-LAX", ChartData.canonicalRouteKey("LAX-JFK", "FRA"))
+    }
+
+    @Test
+    fun routeTitle_showsHomebaseOnBothEdges() {
+        assertEquals("FRA \u2013 JFK \u2013 FRA", ChartData.routeTitle("FRA-JFK", "FRA"))
+        // Auch wenn der Schlüssel nicht kanonisch ist, steht die Homebase außen.
+        assertEquals("FRA \u2013 JFK \u2013 FRA", ChartData.routeTitle("JFK-FRA", "FRA"))
+        // Ohne Homebase in der Strecke: schlichte Strecke.
+        assertEquals("JFK \u2013 LAX", ChartData.routeTitle("JFK-LAX", "FRA"))
+        assertEquals("JFK \u2013 LAX", ChartData.routeTitle("JFK-LAX", null))
+    }
+
+    @Test
+    fun routeTitleAccentRange_coversMiddleCodeOnly() {
+        // "FRA – JFK – FRA": nur das mittlere JFK wird akzentfarbig.
+        val title = ChartData.routeTitle("FRA-JFK", "FRA")
+        val range = ChartData.routeTitleAccentRange("FRA-JFK", "FRA")!!
+        assertEquals("JFK", title.substring(range.first, range.last + 1))
+        // Auch bei nicht-kanonischem Schluessel (Homebase steht trotzdem außen).
+        assertEquals(
+            range,
+            ChartData.routeTitleAccentRange("JFK-FRA", "FRA")
+        )
+        // Ohne Homebase an beiden Rändern gibt es keinen Akzentbereich.
+        assertEquals(null, ChartData.routeTitleAccentRange("JFK-LAX", "FRA"))
+        assertEquals(null, ChartData.routeTitleAccentRange("JFK-LAX", null))
+    }
+
+    @Test
+    fun routeEntries_matchesBothDirections() {
+        val entries = listOf(
+            entry("FRA", "JFK"),
+            entry("JFK", "FRA"),
+            entry("FRA", "SIN")
+        )
+
+        assertEquals(2, ChartData.routeEntries(entries, "FRA-JFK").size)
+        // derselbe Schlüssel in Gegenrichtung trifft dieselben Einträge
+        assertEquals(2, ChartData.routeEntries(entries, "JFK-FRA").size)
+        assertEquals(1, ChartData.routeEntries(entries, "FRA-SIN").size)
+        assertEquals(0, ChartData.routeEntries(entries, "HAM-BER").size)
+    }
+
+    @Test
+    fun directionCounts_countsEachDirectionSeparately() {
+        val entries = listOf(
+            entry("FRA", "JFK"),
+            entry("FRA", "JFK"),
+            entry("JFK", "FRA"),
+            entry("FRA", "SIN")
+        )
+
+        // (Hinflug FRA-JFK, Rückflug JFK-FRA)
+        assertEquals(2 to 1, ChartData.directionCounts(entries, "FRA-JFK"))
+        assertEquals(1 to 2, ChartData.directionCounts(entries, "JFK-FRA"))
+        assertEquals(0 to 0, ChartData.directionCounts(entries, "HAM-BER"))
+    }
+
     private fun timed(
         from: String,
         to: String,

@@ -330,8 +330,10 @@
     </fragment>
 
     <!-- Detailseite einer einzelnen Flugstrecke aus der Kachel "Flugrouten":
-         Kopfzeile mit der Strecke, animierte Streckenkarte und die Kennzahlen
-         (Häufigkeit, Flugzeit, Distanz), jede mit ihrem eigenen Rang. -->
+         Kopfzeile mit der Strecke (Homebase an beiden Rändern, wenn sie dazu
+         gehört), animierte Streckenkarte, Flugzahl je Richtung, Kreisdiagramme
+         zu Reiseart und Reiseklasse, letzter und erster Flug sowie eine
+         aufklappbare Liste aller Flüge der Strecke. -->
     <fragment
         android:id="@+id/nav_flight_route_detail"
         android:name="com.highfly.logbook.FlightRouteDetailFragment"
@@ -341,6 +343,11 @@
             android:name="route"
             app:argType="string"
             android:defaultValue="" />
+
+        <!-- Flug der Liste antippen: direkt zur Seite "Flug bearbeiten". -->
+        <action
+            android:id="@+id/action_flight_route_detail_to_add_entry"
+            app:destination="@id/nav_add_entry" />
     </fragment>
 
     <fragment

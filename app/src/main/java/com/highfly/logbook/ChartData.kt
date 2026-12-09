@@ -543,6 +543,93 @@ object ChartData {
     }
 
     /**
+     * Kanonischer Schluessel einer Strecke fuer die Detailseite: "FRA-JFK"
+     * und "JFK-FRA" (ebenso der zusammengefasste Balken "FRA-JFK-FRA")
+     * liefern denselben Schluessel, damit beide Richtungen genau dieselbe
+     * Seite oeffnen. Gehoert die Homebase zur Strecke, steht sie vorn; sonst
+     * wird alphabetisch sortiert. Die Schreibweise der Codes bleibt erhalten,
+     * damit der Schluessel weiter gegen die Roh-Codes der Eintraege matcht.
+     * Leer, wenn kein Paar vorliegt.
+     */
+    fun canonicalRouteKey(label: String?, homebase: String?): String {
+        val parts = label.orEmpty().split('-')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        if (parts.size < 2) return ""
+        val first = parts[0]
+        val second = parts[1]
+        val hb = homebase?.trim()?.takeIf { it.isNotEmpty() }
+        val ordered = when {
+            hb != null && first.equals(hb, ignoreCase = true) -> first to second
+            hb != null && second.equals(hb, ignoreCase = true) -> second to first
+            else -> listOf(first, second).sortedBy { it.uppercase() }.let { it[0] to it[1] }
+        }
+        return "${ordered.first}-${ordered.second}"
+    }
+
+    /**
+     * Titel der Strecken-Detailseite: Gehoert die Homebase zur Strecke, steht
+     * sie an beiden Raendern ("FRA – JFK – FRA"), sonst die Strecke schlicht
+     * ("JFK – LAX"). Wie bisher mit Gedankenstrich und Luft dazwischen.
+     */
+    fun routeTitle(route: String, homebase: String?): String {
+        val parts = route.split('-').filter { it.isNotBlank() }
+        val home = homebase?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { hb -> parts.firstOrNull { it.equals(hb, ignoreCase = true) } }
+        return if (parts.size == 2 && home != null) {
+            val other = parts.first { it != home }
+            "$home \u2013 $other \u2013 $home"
+        } else {
+            route.replace("-", " \u2013 ")
+        }
+    }
+
+    /**
+     * Zeichenbereich des mittleren Codes im Titel [routeTitle] ("FRA – JFK –
+     * FRA" -> "JFK"): der Bereich zwischen den beiden Gedankenstrichen. Die
+     * Detailseite faerbt ihn in der Akzentfarbe. `null`, wenn der Titel keine
+     * Homebase an beiden Raendern traegt ("JFK – LAX").
+     */
+    fun routeTitleAccentRange(route: String, homebase: String?): IntRange? {
+        val parts = route.split('-').filter { it.isNotBlank() }
+        val home = homebase?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { hb -> parts.firstOrNull { it.equals(hb, ignoreCase = true) } }
+        if (parts.size != 2 || home == null) return null
+        val title = routeTitle(route, homebase)
+        val sep = " \u2013 "
+        val first = title.indexOf(sep)
+        if (first < 0) return null
+        val start = first + sep.length
+        val end = title.indexOf(sep, start)
+        return if (end < 0) null else start..(end - 1)
+    }
+
+    /**
+     * Alle Eintraege der Strecke [route] in beiden Richtungen (Hin- und
+     * Rueckflug), so wie die Detailseite sie braucht.
+     */
+    fun routeEntries(entries: List<LogbookEntry>, route: String): List<LogbookEntry> {
+        val reverse = reverseRoute(route)
+        return entries.filter { val r = routeOf(it); r == route || (reverse != null && r == reverse) }
+    }
+
+    /**
+     * Zahl der Fluege je Richtung der Strecke [route]: zuerst die Richtung
+     * [route] selbst, dann die Gegenrichtung.
+     */
+    fun directionCounts(entries: List<LogbookEntry>, route: String): Pair<Int, Int> {
+        val reverse = reverseRoute(route)
+        var forward = 0
+        var backward = 0
+        for (entry in entries) {
+            val r = routeOf(entry)
+            if (r == route) forward++
+            else if (reverse != null && r == reverse) backward++
+        }
+        return forward to backward
+    }
+
+    /**
      * Haengt den Balken der Kachel "Flugrouten" die Wertbeschriftung des
      * gewaehlten Messwerts an: die Kilometer, die Flugdauer oder - nach
      * [FlightRouteSort.ANZAHL] - nichts, dann steht einfach die Zahl der

@@ -335,10 +335,20 @@ def download(url):
 
 
 def load_catalog(path):
-    """Katalog als Dict IATA-Code -> Eintrag."""
+    """Katalog als Dict IATA-Code -> Eintrag.
+
+    Wie in der App (AirlineCatalog.putIfAbsent) gewinnt bei mehreren Eintraegen
+    zum selben IATA-Code der erste (kanonische) Eintrag - sonst wuerde z. B.
+    WK (Edelweiss Air + American Falcon als Variante) als "American Falcon"
+    gesucht und bekäme dessen Fotos.
+    """
     with open(path, encoding="utf-8") as handle:
         airlines = json.load(handle)["airlines"]
-    return {a["iata"].strip().upper(): a for a in airlines if a.get("iata")}
+    catalog = {}
+    for a in airlines:
+        if a.get("iata"):
+            catalog.setdefault(a["iata"].strip().upper(), a)
+    return catalog
 
 
 def load_facts(path):

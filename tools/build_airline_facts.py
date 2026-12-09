@@ -46,6 +46,9 @@ Usage:
     python3 tools/build_airline_facts.py
     python3 tools/build_airline_facts.py --catalog app/src/main/assets/airlines/airlines.json \
         --out app/src/main/assets/airlines/airline_facts.json
+    python3 tools/build_airline_facts.py --only WK,G3
+        Nur die genannten IATA-Codes neu aus Wikidata holen und in die bestehende
+        Ausgabedatei mergen (statt alle Airlines neu aufzubauen).
 
 JSON format (IATA code -> facts, only known fields, sorted by key):
     {
@@ -84,8 +87,21 @@ USER_AGENT = "LogbookAirlineFacts/1.0 (https://github.com/expressiveminute/Logbo
 # werden (PA = Pan Am, DI = Marabu; die insolvente Vorgängerin bleibt als
 # Variante unter ihrem ICAO-Schluessel erhalten), und ITA Airways, das den
 # IATA-Code AZ der insolventen Alitalia übernommen hat (Variante zu "AZ",
-# Fakten unter dem ICAO-Schluessel ITY).
+# Fakten unter dem ICAO-Schluessel ITY). WK = Edelweiss Air: als P749 steht
+# in Wikidata die Swiss International Air Lines, die Airlinegruppe dahinter
+# ist die Lufthansa Group (wie bei LX/OS/SN); Hub ZRH fehlt in Wikidata.
 MANUAL_FACTS = {
+    "WK": {
+        "callsign": "EDELWEISS",
+        "fleet": 23,
+        "founded": 1995,
+        "group": "Lufthansa Group",
+        "hq": "Kloten",
+        "hq_de": "Kloten",
+        "hubs": ["ZRH"],
+        "ownership": "private",
+        "wiki": "https://en.wikipedia.org/wiki/Edelweiss_Air",
+    },
     "PA": {
         "callsign": "CLIPPER",
         "dissolved": 1991,
@@ -651,9 +667,17 @@ def main():
         "--out",
         default=os.path.join(here, "app", "src", "main", "assets", "airlines", "airline_facts.json"),
     )
+    parser.add_argument(
+        "--only",
+        help="Komma-getrennte IATA-Codes: nur diese neu holen und in die "
+             "bestehende Ausgabedatei mergen (statt kompletter Neubau)",
+    )
     args = parser.parse_args()
 
     catalog = load_catalog(args.catalog)
+    if args.only:
+        only = {code.strip().upper() for code in args.only.split(",") if code.strip()}
+        catalog = [(code, name) for code, name in catalog if code in only]
     print("Katalog: %d IATA-Codes" % len(catalog))
 
     facts = fetch_wikidata_facts(catalog)
@@ -706,6 +730,17 @@ def main():
 
     # Hand gepflegte Eintraege gewinnen (siehe MANUAL_FACTS oben).
     payload.update(MANUAL_FACTS)
+
+    if args.only:
+        # Nur die gewählten Codes aktualisieren, der Rest der Datei bleibt.
+        try:
+            with open(args.out, encoding="utf-8") as handle:
+                existing = json.load(handle)
+        except (OSError, ValueError):
+            existing = {}
+        existing.update(payload)
+        payload = existing
+        print("Merge in bestehende Datei: %s" % args.out)
 
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as handle:

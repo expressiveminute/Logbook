@@ -249,43 +249,40 @@ class SeatStatsTest {
     }
 
     @Test
-    fun summarize_seatHeatZaehltHaeufigkeiten() {
+    fun summarize_zaehltFensterMitteGang() {
         val summary = SeatStats.summarize(
-            listOf(entry("12A"), entry("12A"), entry("24D"))
+            // DEFAULT-Layout (3+3): A/F Fenster, C/D Gang, B/E Mitte
+            listOf(entry("12A"), entry("12A"), entry("12B"), entry("24C"), entry("24F"))
         )
-        assertEquals(2, summary.seatHeat["12A"]?.count)
-        assertEquals(1, summary.seatHeat["24D"]?.count)
+        assertEquals(3, summary.windowCount)   // 12A, 12A, 24F
+        assertEquals(1, summary.middleCount)   // 12B
+        assertEquals(1, summary.aisleCount)    // 24C
+        assertEquals(5, summary.total)
+        assertEquals(3f / 5f, summary.windowFraction, 0.01f)
+        assertEquals(1f / 5f, summary.aisleFraction, 0.01f)
     }
 
     @Test
-    fun summarize_seatHeatNormalisiertSchreibweise() {
-        val summary = SeatStats.summarize(
-            listOf(entry("12a"), entry(" 12A "))
-        )
-        assertEquals(2, summary.seatHeat["12A"]?.count)
+    fun summarize_leereAuswertungHatCountsNull() {
+        val summary = SeatStats.summarize(emptyList())
+        assertEquals(0, summary.windowCount)
+        assertEquals(0, summary.middleCount)
+        assertEquals(0, summary.aisleCount)
+        assertEquals(0f, summary.windowFraction, 0.0001f)
+        assertEquals(0f, summary.aisleFraction, 0.0001f)
     }
 
     @Test
-    fun summarize_seatHeatSpeichertKlasse() {
+    fun summarize_mitA330LayoutZaehltKAlsFenster() {
+        val layout = AircraftLayout.resolve("A330") // 3+4+3: A/K Fenster, C/D/G/H Gang
         val summary = SeatStats.summarize(
-            listOf(entry("12A", classType = "Economy"))
+            listOf(entry("1A", aircraftType = "A330"), entry("1K", aircraftType = "A330"),
+                entry("1D", aircraftType = "A330"), entry("1E", aircraftType = "A330")),
+            layout
         )
-        assertEquals("Economy", summary.seatHeat["12A"]?.className)
-    }
-
-    @Test
-    fun summarize_seatHeatNormalisiertKlasse() {
-        val summary = SeatStats.summarize(
-            listOf(entry("12A", classType = "economy"))
-        )
-        // ChartData.normalizeClassType macht "economy" → "Economy"
-        assertEquals("Economy", summary.seatHeat["12A"]?.className)
-    }
-
-    @Test
-    fun summarize_seatHeatOhneKlasseIstNull() {
-        val summary = SeatStats.summarize(listOf(entry("12A")))
-        assertNull(summary.seatHeat["12A"]?.className)
+        assertEquals(2, summary.windowCount)  // A, K
+        assertEquals(1, summary.aisleCount)   // D (neben dem Gang nach C)
+        assertEquals(1, summary.middleCount)  // E
     }
 
     @Test

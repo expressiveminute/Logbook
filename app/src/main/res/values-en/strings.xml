@@ -32,6 +32,9 @@
     <string name="seat_detail_title">Seat</string>
     <string name="seat_detail_empty">No seats recorded yet.\nSeats are recorded for private flights with a class selected.</string>
     <string name="seat_detail_empty_hint">No seats recorded</string>
+    <string name="seat_position_window">Window seat</string>
+    <string name="seat_position_middle">Middle seat</string>
+    <string name="seat_position_aisle">Aisle seat</string>
     <string name="seat_stat_total">Seats recorded</string>
     <string name="seat_stat_most_common">Most common seat</string>
     <string name="seat_stat_window">Window seats</string>
@@ -158,6 +161,15 @@
     <string name="flight_route_stat_duration">Flight time</string>
     <string name="flight_route_stat_distance">Distance</string>
     <string name="flight_route_stat_minutes">%1$s min</string>
+    <!-- Detail page of a flight route: last and first flight, expandable list
+         of all flights on the route. -->
+    <string name="flight_route_last_flight">Last flight</string>
+    <string name="flight_route_first_flight">First flight</string>
+    <plurals name="flight_route_further_flights">
+        <item quantity="one">%1$d further flight on this route</item>
+        <item quantity="other">%1$d further flights on this route</item>
+    </plurals>
+    <string name="flight_route_list_toggle_desc">Expand or collapse the flight list</string>
     <string name="continent_europe">Europe</string>
     <string name="continent_eu">EU</string>
     <string name="continent_asia">Asia</string>
@@ -466,6 +478,7 @@
     <string name="entries_no_results">No entries found</string>
     <string name="entries_search_open">Search entries</string>
     <string name="entries_search_close">Close search</string>
+    <string name="entries_fast_scroll_desc">Fast scroll</string>
     <string name="entries_filter_desc">Filter</string>
     <string name="entries_month">%1$s %2$d</string>
     <string name="entries_upcoming">Upcoming</string>
@@ -777,7 +790,7 @@
     <string name="import_review_summary_unknown">Unknown</string>
 
     <string name="settings_version_label">Version %1$s</string>
-    <string name="settings_version" translatable="false">0.0.51</string>
+    <string name="settings_version" translatable="false">0.0.53</string>
     <string name="settings_made_with_prefix">Made with</string>
     <string name="settings_made_with_suffix">by expressiveminute</string>
 
