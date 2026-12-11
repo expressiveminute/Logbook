@@ -152,14 +152,19 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/item_barrier_top" />
 
+            <!-- Reiseart als Kästchen (Hintergrund mit leicht abgerundeten
+                 Ecken setzt der Adapter in der Farbe der Reiseart), mittig im
+                 Band zentriert, damit der Hintergrund nur den Text umschließt. -->
             <TextView
                 android:id="@+id/item_flight_type"
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:ellipsize="end"
                 android:gravity="center"
                 android:maxLines="1"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="2dp"
                 android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 app:layout_constraintEnd_toStartOf="@id/iv_achievement_medal"
@@ -268,6 +273,7 @@
                 android:layout_marginTop="6dp"
                 android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                 android:textColor="?attr/colorOnSurfaceVariant"
+                android:textStyle="italic"
                 android:visibility="gone"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"

@@ -102,9 +102,8 @@ class PlaneBackgroundView @JvmOverloads constructor(
         isFocusable = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
 
-        planeDrawable?.setTint(
-            MaterialColors.getColor(this, com.google.android.material.R.attr.colorPrimary)
-        )
+        // Die Flugzeuge fliegen in der Akzentfarbe des aktiven Schemas.
+        planeDrawable?.setTint(AirlineSchemes.accentColor(context))
         trailPaint.color = MaterialColors.getColor(
             this,
             com.google.android.material.R.attr.colorOnSurfaceVariant

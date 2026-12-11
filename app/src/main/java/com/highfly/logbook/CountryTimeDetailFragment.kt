@@ -278,7 +278,7 @@ class CountryTimeDetailFragment : LogbookFragment() {
      * manuell nachtragenes Datum mit Transportmittel (Landweg) steht dagegen
      * wie ein Flugdatum da und ist anklickbar: Darüber lässt sich der
      * Grenzübertritt bearbeiten (Klick auf das Feld).
-     * Klick auf eine Flug-Zeile öffnet den Hinflug zum Bearbeiten.
+     * Klick auf eine Flug-Zeile öffnet die Bordkarte des Hinflugs.
      */
     private fun renderStays(time: CountryTime?) {
         val periods = time?.periods.orEmpty()
@@ -301,14 +301,14 @@ class CountryTimeDetailFragment : LogbookFragment() {
      * Layover-Zeile im Aufbau der Layover-Detailseite (Klick auf einen
      * Dreilettercode): Kreis mit den Layover-Stunden in der Reiseart-Farbe,
      * daneben Datum, Flugstrecke und Flugnummer, rechts daneben der Reisebuddy
-     * und der Kommentar. Antippen öffnet den Layover-Flug zum Bearbeiten.
+     * und der Kommentar. Antippen öffnet die Bordkarte des Layover-Flugs.
      */
     private fun buildLayoverRow(period: StayPeriod, last: Boolean): View {
         val ctx = requireContext()
         val row = ItemLayoverTimelineBinding.inflate(layoutInflater, binding.llCtdStays, false)
         val entry = period.enterEntry
         // Kreis wie in den anderen Aufenthaltszeilen eingerückt.
-        (row.timelineDot.layoutParams as? ViewGroup.MarginLayoutParams)?.marginStart =
+        (row.timelineDots.layoutParams as? ViewGroup.MarginLayoutParams)?.marginStart =
             (16 * resources.displayMetrics.density).toInt()
         // Layover: Stunden statt Tagen im Kreis; Schrift immer weiß, auch
         // wenn der Kreis in einer hellen Reiseart-Farbe gefüllt ist.
@@ -316,15 +316,18 @@ class CountryTimeDetailFragment : LogbookFragment() {
         row.timelineDot.setTextColor(Color.WHITE)
         tintTimelineDot(row.timelineDot, entry)
         if (entry != null) {
-            row.root.setOnClickListener { openEditEntry(entry) }
+            row.root.setOnClickListener { openBoardingPass(entry) }
         } else {
             row.root.isClickable = false
         }
         val start = period.start
         row.tvDate.text = if (start != null) TimeCountryFormat.dateText(ctx, start) else ""
         if (entry != null) {
-            row.tvRoute.text = routeText(entry)
-            val number = listOfNotNull(entry.airline, entry.flightNumber).joinToString(" ")
+            row.bindTimelineRoute(
+                entry.fromAirport.uppercase(),
+                entry.toAirport.uppercase()
+            )
+                val number = listOfNotNull(entry.airline, entry.flightNumber).joinToString(" ")
             row.tvMeta.visibility = if (number.isNotBlank()) View.VISIBLE else View.GONE
             row.tvMeta.text = number
             val buddy = entry.travelBuddy?.takeIf { it.isNotBlank() }
@@ -355,7 +358,7 @@ class CountryTimeDetailFragment : LogbookFragment() {
         val enter = period.enterEntry
         val exit = period.exitEntry
         if (enter != null) {
-            row.root.setOnClickListener { openEditEntry(enter) }
+            row.root.setOnClickListener { openBoardingPass(enter) }
         } else {
             row.root.isClickable = false
         }
@@ -533,10 +536,10 @@ class CountryTimeDetailFragment : LogbookFragment() {
         entry.toAirport.uppercase()
     )
 
-    /** Öffnet den Hinflug des Aufenthalts zum Bearbeiten. */
-    private fun openEditEntry(entry: LogbookEntry) {
+    /** Tipp auf eine Flug-Zeile: Bordkarte des Flugs öffnen. */
+    private fun openBoardingPass(entry: LogbookEntry) {
         findNavController().navigate(
-            R.id.action_country_time_detail_to_add_entry,
+            R.id.action_country_time_detail_to_boarding_pass,
             Bundle().apply { putLong("entryId", entry.id ?: -1L) }
         )
     }

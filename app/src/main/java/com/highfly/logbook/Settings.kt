@@ -68,6 +68,13 @@ object Settings {
     private const val KEY_CITY_LABEL_LANGUAGE = "city_label_language"
     private const val KEY_MAP_ORIENTATION = "map_orientation"
     private const val KEY_DISCOVERY_YEAR = "discovery_year"
+    private const val KEY_DISCOVERY_MODE = "discovery_mode"
+
+    /** Discovery-Ansicht: neu geflogene Strecken. */
+    const val MODE_DISCOVERY_ROUTES = "routes"
+
+    /** Discovery-Ansicht: neu angeflogene Layover-Ziele. */
+    const val MODE_DISCOVERY_LAYOVER = "layover"
     private const val KEY_COMPACT_TEXT = "compact_text"
     private const val KEY_LANGUAGE = "language"
     private const val KEY_MANUAL_COUNTRIES = "manual_countries"
@@ -368,6 +375,18 @@ object Settings {
 
     fun setDiscoveryYear(context: Context, year: Int) {
         prefs(context).edit().putInt(KEY_DISCOVERY_YEAR, year).apply()
+    }
+
+    /**
+     * Ansicht der Discovery-Seite: [MODE_ROUTES] zeigt die zum ersten Mal
+     * geflogenen Strecken, [MODE_LAYOVER] die zum ersten Mal angeflogenen
+     * Layover-Ziele. Nur für die Rolle Crew umschaltbar, sonst immer Routen.
+     */
+    fun getDiscoveryMode(context: Context): String =
+        prefs(context).getString(KEY_DISCOVERY_MODE, MODE_DISCOVERY_ROUTES) ?: MODE_DISCOVERY_ROUTES
+
+    fun setDiscoveryMode(context: Context, mode: String) {
+        prefs(context).edit().putString(KEY_DISCOVERY_MODE, mode).apply()
     }
 
     /**

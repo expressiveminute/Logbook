@@ -465,9 +465,30 @@ Die Weltkarte-Kachel zeigte zuletzt eine animierte Vorschau-Kugel – die wurde 
 (`WorldMapPreviewView` gelöscht); die einzige animierte Kugel auf dem Dashboard ist die in
 der Weltkugel-Kachel.
 In der Kachel (`tile_globe_preview` in `item_dashboard_tile.xml`) läuft eine kleine
-**langsam rotierende** Kugel (eine Umdrehung in 60 s, `GlobeView.AUTO_ROTATE_RAD_PER_MS`) mit den geflogenen Routen – nicht
-bedienbar, ohne Beschriftung; Grundlage sind die **gefilterten** Einträge
-(`DashboardStats.dashboardEntries`, wie die übrigen Kacheln), gerechnet über `GlobeRoutes.compute`.
+**langsam rotierende OpenGL-Preview-Kugel** (`com.highfly.logbook.globe.GlobePreviewView`, eine
+Umdrehung in 60 s, `GlobeRenderer.DEFAULT_ROTATION_SPEED_RAD_PER_MS`) – nicht bedienbar, reine
+Textur-Sphäre ohne Routen/Beschriftung. **Nur die Kugel selbst ist im Bild**: Die Kachel-Karte
+hinter der GL-View wird in `FirstFragment` transparent gemacht (kein Hintergrund, kein Rand),
+die Beschriftung ausgeblendet und die Preview füllt die ganze quadratische Kachel randlos
+(Padding/Margins 0). Zusätzlich wird die Preview-View per `outlineProvider`/`clipToOutline` auf
+den eingeschriebenen Kreis geclippt, der Fragment-Shader schreibt **premultiplied Alpha**
+(`vec4(color*alpha, alpha)`, BlendFunc `GL_ONE, GL_ONE_MINUS_SRC_ALPHA`) und die Surface ist
+`PixelFormat.TRANSLUCENT` mit `glClearColor(0,0,0,0)` – dadurch scheinen die Hintergrund-Flugzeuge
+(`PlaneBackgroundView`) um die Kugel herum durch; nur die Kugel selbst verdeckt sie. Es gibt also
+keinen schwarzen quadratischen Rand mehr.
+Sie ist um **45° gekippt**
+(`GlobeRenderer.TILT_DEG`), sodass **Europa mittig** sichtbar ist (Bildmitte ≈ 45° N, 15° O;
+geprüft von `GlobeRendererTiltTest`). Bewusst leichtgewichtig: GLES 2.0 ohne MSAA
+(weicher Rand im Fragment-Shader), `RENDERMODE_WHEN_DIRTY` mit `requestRender()` nur während
+der Drehung, Framerate auf ~20 fps gedeckelt (`GlobeRenderer.FRAME_INTERVAL_MS`), Textur max.
+2048×1024. Die Ländergrenzen sind in die Textur gebaked
+(`assets/globe/earth_2048.png`, erzeugt von `tools/build_globe_texture.py` aus
+`country_shapes.bin`) – Freiräume zwischen Ländern sind damit unmöglich. Lebenszyklus:
+die View pausiert den GL-Thread selbst bei detach/GONE/Fenster-unsichtbar, `FirstFragment`
+leitet zusätzlich `hostPause`/`hostResume` aus onPause/onResume weiter; Tap geht über
+`GlobePreviewView.TapListener` an `FirstFragment.openTile("globe")`. Ohne GLES2 auf dem Gerät
+zeigt die Kachel stattdessen das Icon (`glSupported`). Geprüft von `GlobeSphereTest` und
+`GlobeTextureAssetTest`.
 
 **Eine wiederverwendbare Kugel-Komponente** zeichnet überall dieselbe Weltkugel:
 `GlobeView` (Canvas, orthografische Projektion über `GeoMath.Globe`, Umrisse als
@@ -475,10 +496,11 @@ Einheitsvektoren via `CountryShapes.Country.unitRings`). Der Pfadaufbau läuft a
 Hintergrund-Thread, der Zeichen-Thread malt nur den zuletzt fertigen Zustand – Drehen per
 Finger mit Fling-Nachlauf, Pinch- und Doppeltipp-Zoom, programmatisch `zoomTo`/`resetToWorld`.
 Land + Grenzen immer, Flughafen-**Badges mit Dreilettercodes wie auf der Weltkarte**
-(undurchsichtige Pill in der **Primärfarbe** des aktiven Schemas — in der Dashboard-Kachel und
-auf der Kugel-Seite beide über `setPointColor(AirlineSchemes.primaryColor(...))` gesetzt —,
-weißer Ring, Kontrasttext, in der Vollansicht **kein Punkt** darunter — nur in der
-Kachel-Vorschau werden die Punkte gezeichnet, dort gibt es keine Badges;
+(undurchsichtige Pill in der **Primärfarbe** des aktiven Schemas — auf der Kugel-Seite über
+`setPointColor(AirlineSchemes.primaryColor(...))` gesetzt —,
+weißer Ring, Kontrasttext, in der Vollansicht **kein Punkt** darunter; die Dashboard-Kachel
+nutzt inzwischen die separate GL-Preview (`GlobePreviewView`, siehe oben) und zeichnet gar
+keine Badges;
 stark vernetzte zuletzt oben via `connections`, damit Hubs bei Überlappung oben liegen).
 Tippt man einen Code an, treten die nicht mit ihm verbundenen gräulich zurück und werden stark
 gedimmt (`Content.reached` über `MapSelection.connected`, Deckkraft `MUTED_BADGE_*_ALPHA`), die
@@ -614,6 +636,125 @@ Laden darf kurz dauern: bis dahin liegt `loading_overlay` über der Kugel. Tippe
 Flughafen-Punkt wählt ihn aus (`MapSelection.touches`) und zeigt die Stats-Karte mit
 „Einträge anzeigen“ (`action_globe_to_entries` mit `airportFilter`). Routenberechnung
 getestet in `GlobeRoutesTest`.
+
+**3D-Detailkugel (WorldWindKotlin):** Der Tap auf die Dashboard-Preview-Kugel öffnet
+`nav_globe_ww` (`GlobeWorldWindFragment`, `fragment_globe_worldwind.xml`, Action
+`action_dashboard_to_globe` zeigt darauf; `MainActivity` blendet wie bei `nav_globe` die
+Navigationsleiste aus). Basis ist `earth.worldwind:worldwind-android:2.0.0` (Apache-2.0,
+gepinnt in `gradle/libs.versions.toml` — ab 2.0.3 ist die Lib mit Kotlin 2.4 gebaut, deren
+Metadaten der AGP-9.4-Compiler (Kotlin 2.2.0) nicht lesen kann; 2.0.0 nutzt Kotlin 2.3).
+Oberflaechentextur der Detailansicht ist die **reine Ozean-Variante**
+`assets/globe/earth_2048_plain.png` (`tools/build_globe_texture.py` schreibt beide Varianten;
+Land und gebakte Grenzen waeren beim Zoomen verpixelt und wuerden von den Vektorlinien
+abweichen) — die Preview nutzt `earth_2048.png` mit Land + gebakten Grenzen, weil sie klein
+bleibt und keine Vektoren zeichnet. In der Detailansicht kommen Land und Grenzen vollstaendig
+als Vektoren (siehe naechster Absatz), damit Kueste und Grenzlinie auf jeder Zoomstufe
+deckungsgleich und gestochen scharf sind.
+Dazu `coreLibraryDesugaring` mit `desugar_jdk_libs:2.1.5` (von WWK verlangt) und
+`tools:replace="android:allowBackup"` im Manifest (Konflikt mit der WWK-Transitiven
+mil-sym-android). WWK 2.0 nutzt `Angle`-Value-Classen für Winkel (`Angle.fromDegrees`),
+`Sector(minLat, maxLat, minLon, maxLon)` und `ShapeAttributes`-Properties mit `is`-Prefix
+(`isDrawInterior` …). Inhalt: die Ozean-Textur als `SurfaceImage`
+über `Sector(Angle.NEG90, Angle.POS90, Angle.NEG180, Angle.POS180)`, darüber die
+**Land-Polygone und Ländergrenzen als Vektoren direkt aus `country_shapes.bin`**
+(`GlobeWorldWindShapes.kt` + reine Geometrie in `GlobeCountryGeometry.kt`, im
+Lade-Thread gebaut, dann als `RenderableLayer` auf dem UI-Thread eingehängt) —
+NICHT über GeoJSON-Assets: zwei GeoJSON-Dateien (9 MiB Text) haben den Heap beim
+Parsen plus ersten Frame über das Wachstums-Limit getrieben (OutOfMemoryError in
+`Path.makeDrawable`, Crash ca. 10–20 s nach dem Öffnen). Aus dem Binärformat
+(2 MiB, wird von Rubbelkarte/2D-Karte ohnehin gecacht) bekommt jedes Land: Land
+pro Polygon (Aussenringe nach **CCW normalisiert** — in `country_shapes.bin` sind
+sie CW, Enklaven wie Lesotho als **Interior-Ringe (CW)** via `Polygon.addBoundary`;
+Datumslinien-Kreuzung (nur Antarktis) gesplittet und entlang des Meridians
+geschlossen) und die Grenzen pro Ring als `Path` (an der Datumslinie gesplittet,
+Segmente > 100 km gekappt). Land und Grenzen teilen dieselben Vertices, damit
+Landkante und Grenzlinie deckungsgleich liegen. Höhe 0 mit `altitudeMode =
+CLAMP_TO_GROUND` und `isFollowTerrain = true` = **Surface-Shapes**: WWK tessellert
+sie im lat/lon-Raum mit eigenem Antimeridian/Pole-Splitter (robust für sehr große
+Länder) und mit Surface-LoD (bei Weitwinkel automatisch weniger Punkte pro Frame —
+Performance, besonders im Emulator mit SwiftShader; beim Zoomen volle Auflösung).
+Sie zeichnen in derselben SURFACE-Gruppe wie die Ozean-Textur (`SurfaceImage`,
+zOrder 0) mit `zOrder = 0.5` (Land) bzw. `1.0` (Grenzen) — sauber über der Textur,
+deterministisch ohne Z-Fighting; Land gefüllt in `LAND_COLOR` 0xFF42586E = LAND
+(66,88,110) der Textur-Palette, Grenzen `outlineWidth = 1.5f` (~2 px) in
+`BORDER_COLOR` 0xFFC9DDF0, und die
+Flugverbindungen als `Path`-Renderables
+(`PathType.GREAT_CIRCLE`, Akzentfarbe, 5 km über Grund) — gerechnet aus
+`DashboardStats.dashboardEntries` über
+`GlobeRoutes.compute` auf einem Hintergrund-Thread; Flughäfen als Dreilettercode-**Badges**
+(`Placemark` mit pro Code gezeichneter Pill-Bitmap: Primärfarbe, weisser Ring, Kontrasttext;
+`imageScaleX/Y = 1.0` = natürliche Bitmap-px, gecacht in `badgeCache` je Code+Modus). Die Badges
+sind **kompakter** als auf der 2D-Karte (Text 10 dp, `BADGE_TEXT_DP`), weil die Detailseite alle
+angeflogenen Flughäfen auf einmal zeigt, und liegen **immer über den Fluglinien**: `isAlwaysOnTop`
+zeichnet die Badges nach allen Routen (WWK sortiert Shape-Drawables sonst nach Kameradistanz) und
+die Label-Höhe 6 km > Routen-Höhe 5 km (`LABEL_ALTITUDE_M`/`ROUTE_ALTITUDE_M`) gewinnt den
+Depth-Test – die sichtbare Pill überdeckt so jede Linie. Bei Überlappung liegen
+Badges mit **mehr Verbindungen oben** (Einfügereihenfolge aufsteigend nach Vernetzungsgrad,
+gedimmt → normal → ausgewählter zuletzt, wie auf der Canvas-Kugel; bei `isAlwaysOnTop` entscheidet
+die Einfügung, weil alle dieselbe Sortdistanz 0 tragen).
+Grenzen: WWK extrudiert Linien als Triangle-Strips in Pixeln (`outlineWidth + 0.5`),
+deshalb `outlineWidth = 1.5f` (~2 px) in deckendem Hellblau (`BORDER_COLOR` 0xFFC9DDF0);
+Routen `outlineWidth = 3.0f` (~3.5 px). Land-Polygone: `isDrawInterior = true`,
+`interiorColor = LAND_COLOR`, `isDrawOutline = false`, `CLAMP_TO_GROUND` (Surface-Shape,
+Höhe 0, zOrder 0.5) — in der SURFACE-Gruppe über der Ozean-Textur (zOrder 0), unter den
+Grenzen (zOrder 1.0).
+Anfangsansicht wie die Preview: **Äquator mittig** (Kamera-Breite 0°),
+Homebase-Länge zentriert, Kugel füllt die Bildschirmbreite bis auf 16 dp Rand je Seite
+(`fitToWidthIfNeeded`). Zoom-Knöpfe teilen/multiplizieren die Kamerahöhe um 1.6 (wie die alte
+Kugel), Reset stellt die Anfangsansicht wieder her. Reiner Tap auf die Kugel zoomt **nicht**:
+`NoTapZoomController` (Subklasse von `BasicWorldWindowController`) stellt die Kamera bei Tap
+ohne Fingerweg (< 10 px, nie Multitouch) aus dem Snapshot von ACTION_DOWN wieder her und
+cancelt laufende goTo-Animationen; derselbe Tap meldet sich über `onTap` ans Fragment, das per
+`worldWindow.pickAsync` den getroffenen Badge auflöst (`pickDelegate` = Dreilettercode) und den
+Flughafen **auswählt** (erneuter Tap hebt auf): nur seine Verbindungen bleiben als Linien stehen
+(`MapSelection.touches`), die nicht verbundenen Badges werden **stark gedimmt**
+(`BadgeMode.MUTED`, Deckkraft wie `MUTED_BADGE_*_ALPHA` auf der Canvas-Kugel), der ausgewählte
+bekommt einen **Akzent-Rahmen** (`BadgeMode.SELECTED`), die Stats-Karte zählt nur seine Flüge
+(`world_map_filter_stats`). Gleiche Knöpfe wie die alte Kugelseite
+(`fragment_globe_worldwind.xml`: Zurück, Filter + Filter-Reset, Zoom +/−/Reset, 2D-Wechsel
+über `action_globe_ww_to_world_map`), gleicher Filter-Dialog via `MapFilterSheet`
+(`sheet_map_filter.xml`), Stats-Karte oben mittig („x Flüge · y Routen · z Flughäfen"),
+Insets wie bei `GlobeFragment.applyInsets` (Zurück/Filter unter die Statusleiste).
+Gesten (Drehen/Zoomen) macht der eingebaute `BasicWorldWindowController`. Lebenszyklus:
+Fragment ruft `worldWindow.onPause()`/`onResume()` in onPause/onResume. Assets geprüft von
+`GlobeTextureAssetTest` (Texturen); die Vektor-Geometrie kommt aus `country_shapes.bin`
+(geprüft von `CountryShapesTest` und `GlobeCountryGeometryTest`).
+**Ladebildschirm:** `loading_overlay` deckt die Kugel ab, bis alles geladen und gecacht ist:
+Textur (`detailTextureBitmap`), Land/Grenzen (`GlobeWorldWindShapes` aus
+`country_shapes.bin` via `CountryShapes.load`) sowie Routen/Badges werden im
+Hintergrund-Thread gebaut; erst danach hängt `render()` auf dem UI-Thread die fertigen
+Layer ein und ruft `requestRedraw()` (View-Zugriff nur auf dem UI-Thread, sonst
+`CalledFromWrongThreadException`). Ausgeblendet wird das Overlay in `maybeHideLoading()`
+aber erst, wenn `bordersReady` gesetzt ist UND das erste **sichtbare** Frame mit Land und
+Grenzen tatsächlich präsentiert wurde: Dazu dienen drei Warm-up-Runden
+(`warmUpGlobe()`: `requestRedraw()` + `worldWindow.pickAsync(1f,1f).await()` x3, nach einem
+Warten auf den Viewport – ohne Surface liefert `pickAsync` sofort ein fertiges Deferred).
+Ein Pick rendert ein komplettes Frame inkl. der Land-Polygone und Grenz-Pfade auf dem
+GL-Thread und lädt dabei die Puffer hoch, aber sein Deferred kompletiert in
+`Frame.recycle()` noch VOR dem sichtbaren Frame im selben `onDrawFrame`; der GL-Thread
+arbeitet `onDrawFrame` strikt sequentiell ab, sodass erst nach der dritten Runde das
+sichtbare Frame mit Land+Grenzen garantiert gezeichnet und via swapBuffers getauscht ist.
+Das erste Frame mit allen Vektor-Daten ist teuer (einmalige Tessellation/Puffer-Uploads +
+Rasterung, im Emulator mit SwiftShader Sekunden), und ohne Warm-up sähe man nach dem Laden
+die Kugel ohne Grenzen, während das Frame noch zeichnet. So erscheinen die Grenzen nicht
+mehr nach und nach, sondern komplett auf einen Schlag. **Absturzhärtung:** Alle
+Hintergrund-Arbeit fängt `Throwable` (nicht nur `Exception`) — ein `OutOfMemoryError` im
+Lade-Thread darf die App nicht über den Default-UncaughtExceptionHandler abstürzen lassen;
+im Lade-Thread rendert der Catch-Block stattdessen ein leeres `GlobeRoutes.Result`, damit
+das Lade-Overlay nicht stehen bleibt. Auch `onGlobeTap` und das Warm-up sind komplett in
+`try/catch (Throwable)` gewickelt.
+
+Die Dashboard-Preview (`GlobePreviewView`) richtet ihre Anfangsdrehung auf die **Homebase**
+aus (`setFocusLongitude`, Drehwinkel 90° − lon; `FirstFragment` liest `Homebase.current` +
+`AirportData.location`) und zeichnet zusätzlich die gefilterten Routen als Linien in der
+Akzentfarbe und die Airports als **weisse Punkte** (`setFlightData` mit
+`GlobeRoutes.compute` aus `FirstFragment.refresh`, im Snapshot gecacht; GL_LINES/GL_POINTS
+mit `OVERLAY_RADIUS` 1.004 gegen Z-Fighting, Linien-/Punktbreite an
+`GL_ALIASED_*_RANGE` des Geräts geclampt). Die Textur liegt um **180° in der Länge versetzt**
+(equirektangular, u = meshLon/360 mit u = 0 = −180°), deshalb werden Routen/Punkte vor dem
+Einzeichnen ins Mesh um 180° gedreht (`GlobeSphere.offsetLon180`/`airportUnit`, x/y negiert) –
+sonst erschienen die Linien auf der gegenüberliegenden Erdhälfte. Drehrichtung: gegen den
+Uhrzeigersinn (`rotationRad -= speed * dt` in `GlobeRenderer.onDrawFrame`).
 
 ## Weltkarte – Layover-Animation und Filter-Zurücksetzen
 

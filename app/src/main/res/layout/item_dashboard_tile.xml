@@ -94,8 +94,9 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-        <!-- Weltkugel-Kachel: rotierende Kugel mit den geflogenen Routen. -->
-        <com.highfly.logbook.GlobeView
+        <!-- Weltkugel-Kachel: leichte OpenGL-Preview-Kugel (Paket worldglobe), rotiert
+             langsam; Grenzen sind in die Textur gebaked. -->
+        <com.highfly.logbook.worldglobe.WorldGlobePreviewView
             android:id="@+id/tile_globe_preview"
             android:layout_width="0dp"
             android:layout_height="0dp"

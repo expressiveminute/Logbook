@@ -31,7 +31,7 @@
                 android:layout_height="wrap_content"
                 android:paddingTop="8dp"
                 android:text="@string/tile_passengers"
-                android:textColor="?attr/colorPrimary"
+                android:textColor="@android:color/white"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
@@ -53,17 +53,6 @@
                     android:textStyle="bold"
                     tools:text="1.284.000" />
 
-                <TextView
-                    android:id="@+id/tv_passengers_unit"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
-                    android:layout_marginBottom="4dp"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="@string/passengers_unit"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="13sp" />
             </LinearLayout>
 
             <!-- Untere Zeile: die Auslastung, mit der die Zahl gerechnet ist. -->
@@ -170,20 +159,11 @@
                             android:layout_marginBottom="2dp"
                             android:ellipsize="end"
                             android:maxLines="1"
-                            android:text="@string/passengers_unit"
+                            android:text="@string/passengers_pax_unit"
                             android:textColor="@color/passengers_card_on_variant"
                             android:textSize="11sp" />
                     </LinearLayout>
 
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="1dp"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:text="@string/passengers_card_label"
-                        android:textColor="@color/passengers_card_on_variant"
-                        android:textSize="10sp" />
                 </LinearLayout>
             </androidx.constraintlayout.widget.ConstraintLayout>
         </com.google.android.material.card.MaterialCardView>

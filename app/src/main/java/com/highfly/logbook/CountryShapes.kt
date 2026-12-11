@@ -21,6 +21,17 @@ object CountryShapes {
 
     const val ASSET = "country_shapes.bin"
 
+    /**
+     * Grobe Varianten für die Weltkugel (weniger Punkte pro Frame heißt weniger
+     * Clip- und Zeichen-Arbeit beim Drehen; gleiches Format, inkl. sharedMasks):
+     * - [ASSET_110M]: Natural Earth 1:110m (~10k Punkte) - Quelle der Preview-
+     *   Textur auf dem Dashboard.
+     * - [ASSET_80M]: aus 1:50m per DP dezimiert (~37k Punkte, gemeinsame
+     *   Grenz-Vertices bleiben fix) - interaktive Detailkugel nach dem Tap.
+     */
+    const val ASSET_110M = "country_shapes_110m.bin"
+    const val ASSET_80M = "country_shapes_80m.bin"
+
     private const val TAG = "CountryShapes"
     private const val MAGIC = 0x50485343 // Bytes "C","S","H","P" (little-endian int)
     private const val VERSION = 2
@@ -104,17 +115,20 @@ object CountryShapes {
      * wird zwischengespeichert, weil die Rubbelkarte und die Kachel der
      * Übersicht dieselben Umrisse teilen.
      */
-    fun load(context: Context): List<Country>? {
-        cached?.let { return it }
+    fun load(context: Context): List<Country>? = load(context, ASSET)
+
+    /** Lädt eine Asset-Variante (z. B. [ASSET_110M] für die Weltkugel). */
+    fun load(context: Context, asset: String): List<Country>? {
+        if (asset == ASSET) cached?.let { return it }
         synchronized(this) {
-            cached?.let { return it }
+            if (asset == ASSET) cached?.let { return it }
             val parsed = try {
-                context.assets.open(ASSET).use { parse(it.readBytes()) }
+                context.assets.open(asset).use { parse(it.readBytes()) }
             } catch (e: Exception) {
                 Log.e(TAG, "Länderumrisse konnten nicht geladen werden", e)
                 null
             }
-            if (parsed != null) cached = parsed
+            if (parsed != null && asset == ASSET) cached = parsed
             return parsed
         }
     }

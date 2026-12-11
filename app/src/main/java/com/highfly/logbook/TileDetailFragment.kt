@@ -49,6 +49,9 @@ class TileDetailFragment : LogbookFragment(), BackPressAware {
     /** Nach was die Flugrouten gemessen und geordnet werden. */
     private var flightRouteSort: ChartData.FlightRouteSort = ChartData.FlightRouteSort.ANZAHL
 
+    /** Nach was die Flughäfen-Liste gemessen und geordnet wird, Standard: Anzahl. */
+    private var airportSort: ChartData.AirportSort = ChartData.AirportSort.ANZAHL
+
     /** Reiseart, nach der die Kachel "Reiseklasse" ihre Klassen zeigt. */
     private var classTravelType: String = ClassTravelType.DEFAULT
 
@@ -128,6 +131,10 @@ class TileDetailFragment : LogbookFragment(), BackPressAware {
         savedInstanceState?.getString(KEY_FLIGHT_ROUTE_SORT)?.let { name ->
             flightRouteSort = ChartData.FlightRouteSort.entries
                 .firstOrNull { it.name == name } ?: flightRouteSort
+        }
+        savedInstanceState?.getString(KEY_AIRPORT_SORT)?.let { name ->
+            airportSort = ChartData.AirportSort.entries
+                .firstOrNull { it.name == name } ?: airportSort
         }
 
         binding.btnBack.setOnClickListener {
@@ -665,9 +672,49 @@ class TileDetailFragment : LogbookFragment(), BackPressAware {
         binding.airportSearchScrim.setOnClickListener { dismissAirportSearchPopup() }
         setupAirportCompass(entries)
         setupAirportAltitude(entries)
-        airportAllBars = ChartData.airportBars(requireContext())
+        airportAllBars = ChartData.airportBars(requireContext(), airportSort)
+        setupAirportSort()
         setupTileSearch(SearchMode.AIRPORT)
         applyAirportFilter()
+    }
+
+    /**
+     * Sortierung der Flughäfen-Kachel oben rechts im Header, wie bei den
+     * Flugrouten. Standard ist "Anzahl" (Starts und Landungen je Flughafen);
+     * "Verbindungen" ordnet nach der Zahl der unterschiedlichen Ziele, die
+     * von dem Flughafen aus geflogen wurden. Ein Wechsel zeichnet die Balken
+     * animiert neu.
+     */
+    private fun setupAirportSort() {
+        binding.airportSortContainer.visibility =
+            if (airportAllBars.isEmpty()) View.GONE else View.VISIBLE
+        binding.tvAirportSort.text = airportSortLabel()
+        binding.tvAirportSort.setOnClickListener { anchor ->
+            val options = ChartData.AirportSort.entries
+            FilterPopupMenu.showOptions(
+                requireContext(),
+                anchor,
+                options.map { it.name },
+                options.map { airportSortLabel(it) },
+                airportSort.name
+            ) { key ->
+                val selected = ChartData.AirportSort.entries.firstOrNull { it.name == key }
+                if (selected != null && selected != airportSort) {
+                    airportSort = selected
+                    binding.tvAirportSort.text = airportSortLabel()
+                    airportAllBars = ChartData.airportBars(requireContext(), airportSort)
+                    // Liste unten neu formieren lassen (animiert).
+                    applyAirportFilter(animate = true)
+                }
+            }
+        }
+    }
+
+    private fun airportSortLabel(
+        sort: ChartData.AirportSort = airportSort
+    ): String = when (sort) {
+        ChartData.AirportSort.ANZAHL -> getString(R.string.airport_sort_count)
+        ChartData.AirportSort.VERBINDUNGEN -> getString(R.string.airport_sort_connections)
     }
 
     /**
@@ -679,7 +726,7 @@ class TileDetailFragment : LogbookFragment(), BackPressAware {
      * Detailseite des Flughafens. Trifft die Eingabe nichts, bleibt nur der
      * Hinweis und die Liste verschwindet.
      */
-    private fun applyAirportFilter() {
+    private fun applyAirportFilter(animate: Boolean = false) {
         val query = searchQuery.trim()
         val bars = if (query.isEmpty()) {
             airportAllBars
@@ -697,9 +744,11 @@ class TileDetailFragment : LogbookFragment(), BackPressAware {
             binding.tvEmpty.visibility = View.VISIBLE
             binding.barChart.visibility = View.GONE
             binding.barChart.setItems(emptyList())
+            binding.airportSortContainer.visibility = View.GONE
             updateAirportSearchPopup(query)
             return
         }
+        binding.airportSortContainer.visibility = if (airportAllBars.isEmpty()) View.GONE else View.VISIBLE
         binding.tvEmpty.visibility = View.GONE
         binding.barChart.visibility = View.VISIBLE
         // Medaillen für die ersten drei Plätze, Wert neben dem Balken - wie
@@ -724,7 +773,8 @@ class TileDetailFragment : LogbookFragment(), BackPressAware {
                     // Gesamtliste und tragen keinen Rang.
                     rank = airportRanks[it.label.uppercase()]
                 )
-            }
+            },
+            animate = animate
         )
         updateAirportSearchPopup(query)
     }
@@ -1350,6 +1400,7 @@ class TileDetailFragment : LogbookFragment(), BackPressAware {
         outState.putBoolean(KEY_SEARCH_OPEN, searchOpen)
         outState.putString(KEY_HANGAR_SORT, hangarSort.name)
         outState.putString(KEY_FLIGHT_ROUTE_SORT, flightRouteSort.name)
+        outState.putString(KEY_AIRPORT_SORT, airportSort.name)
     }
 
     override fun onDestroyView() {
@@ -1398,6 +1449,9 @@ class TileDetailFragment : LogbookFragment(), BackPressAware {
 
         /** Schlüssel für die gemerkte Flugrouten-Sortierung im Zustand. */
         const val KEY_FLIGHT_ROUTE_SORT = "flightRouteSort"
+
+        /** Schlüssel für die gemerkte Flughäfen-Sortierung im Zustand. */
+        const val KEY_AIRPORT_SORT = "airportSort"
 
         /** Dauer der Aufklapp-/Einklappanimation des Suchfelds. */
         const val SEARCH_ANIMATION_MS = 220L

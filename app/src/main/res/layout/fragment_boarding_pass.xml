@@ -35,12 +35,12 @@
                 android:orientation="vertical"
                 android:padding="20dp">
 
-                <!-- Zeile 1 + 2: Logo (weißer Kreis) und Flugnummer links,
-                     das Datum direkt darunter (bündig zur Flugnummer, gleiche
-                     Schriftgröße fett). Rechts bündig: die Reiseart-Kachel auf
-                     mittiger Höhe der Flugnummer, die Funktion auf mittiger
-                     Höhe des Datums - beide klein (16 sp, 32 dp hoch), deutlich
-                     kleiner als Flugnummer und Datum. -->
+                <!-- Zeile 1-3: Logo (weißer Kreis) und Flugnummer links, darunter
+                     die Flugstrecke und darunter das Datum (beide per Constraint
+                     exakt linksbündig zur Flugnummer). Rechts bündig: die Reiseart-
+                     Kachel auf mittiger Höhe der Flugnummer, direkt darunter die
+                     Funktion - beide klein (16 sp, 32 dp hoch), deutlich kleiner
+                     als Flugnummer und Datum. -->
                 <androidx.constraintlayout.widget.ConstraintLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content">
@@ -94,22 +94,44 @@
                         tools:text="On Duty"
                         tools:visibility="visible" />
 
+                    <!-- Flugstrecke in eigener Zeile unter der Flugnummer und
+                         über dem Datum, exakt an der linken Kante der
+                         Flugnummer verankert (start_toStartOf). -->
+                    <TextView
+                        android:id="@+id/tv_route"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:layout_marginEnd="8dp"
+                        android:ellipsize="end"
+                        android:singleLine="true"
+                        android:textSize="10sp"
+                        android:textStyle="bold"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toStartOf="@id/tv_flight_no"
+                        app:layout_constraintTop_toBottomOf="@id/tv_flight_no"
+                        tools:text="MUC - ZRH" />
+
+                    <!-- Datum exakt linksbündig zur Flugnummer (an deren
+                         Startkante verankert, nicht über feste 68dp). -->
                     <TextView
                         android:id="@+id/tv_date"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="68dp"
                         android:layout_marginTop="2dp"
                         android:textSize="30sp"
                         android:textStyle="bold"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@id/tv_flight_no"
+                        app:layout_constraintStart_toStartOf="@id/tv_flight_no"
+                        app:layout_constraintTop_toBottomOf="@id/tv_route"
                         tools:text="04.11.2026" />
 
+                    <!-- Funktion steht direkt unter der Reiseart-Kachel, im
+                         gleichen Abstand (2dp) wie Flugnummer zu Flugstrecke. -->
                     <TextView
                         android:id="@+id/tv_extra_chip"
                         android:layout_width="wrap_content"
                         android:layout_height="32dp"
+                        android:layout_marginTop="2dp"
                         android:gravity="center"
                         android:minWidth="32dp"
                         android:paddingHorizontal="8dp"
@@ -117,22 +139,19 @@
                         android:textSize="16sp"
                         android:textStyle="bold"
                         android:visibility="gone"
-                        app:layout_constraintBottom_toBottomOf="@id/tv_date"
                         app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintTop_toTopOf="@id/tv_date"
+                        app:layout_constraintTop_toBottomOf="@id/tv_type_chip"
                         tools:background="#FF888888"
                         tools:text="P1"
                         tools:visibility="visible" />
                 </androidx.constraintlayout.widget.ConstraintLayout>
 
                 <!-- QR-Code zum Teilen des Flugs: quadratisches weißes Feld
-                     links, rechte Kante des weißen Rands in der Bildschirmmitte
-                     (quadratisch, Größe setzt der Fragment-Code); rechts daneben
-                     oben die Reiseklasse mit dem Sitzplatz in einer eigenen
-                     Kachel dahinter, darunter die Strecke groß und fett.
-                     Der Code enthält alle Daten der Bordkarte außer den
-                     Reisebuddies. Abstand zur Karte darunter ist genauso groß
-                     wie der zum Datum. -->
+                     links (quadratisch, Größe setzt der Fragment-Code); rechts
+                     daneben oben die Reiseklasse und der Sitzplatz, darunter
+                     die Reisebuddies. Der Code enthält alle Daten der Bordkarte
+                     außer den Reisebuddies. Abstand zur Achievements-Zeile
+                     darunter ist genauso groß wie der zum Datum. -->
                 <LinearLayout
                     android:id="@+id/row_qr"
                     android:layout_width="match_parent"
@@ -163,10 +182,12 @@
                         android:layout_weight="1"
                         android:orientation="vertical">
 
-                        <!-- Reiseklasse und dahinter der Sitzplatz, je eine
-                             eigene Kachel im gleichen Stil. -->
+                        <!-- Reiseklasse und dahinter der Sitzplatz: Das
+                             Sitzplatz-Kästchen füllt die Zeile durchgehend bis
+                             zur rechten Kante (wo oben die Reiseart-Kachel
+                             endet), der Text steht mittig zentriert. -->
                         <LinearLayout
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:orientation="horizontal">
 
@@ -187,11 +208,11 @@
 
                             <TextView
                                 android:id="@+id/tv_seat_chip"
-                                android:layout_width="wrap_content"
+                                android:layout_width="0dp"
                                 android:layout_height="40dp"
                                 android:layout_marginStart="8dp"
+                                android:layout_weight="1"
                                 android:gravity="center"
-                                android:minWidth="40dp"
                                 android:paddingHorizontal="10dp"
                                 android:textColor="@android:color/white"
                                 android:textSize="20sp"
@@ -201,17 +222,6 @@
                                 tools:text="12A"
                                 tools:visibility="visible" />
                         </LinearLayout>
-
-                        <TextView
-                            android:id="@+id/tv_route"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:ellipsize="end"
-                            android:singleLine="true"
-                            android:textSize="20sp"
-                            android:textStyle="bold"
-                            tools:text="MUC - ZRH" />
 
                         <!-- Reisebuddies untereinander, je Name eine Zeile
                              (die Zeilen entstehen im Fragment-Code). -->
@@ -224,6 +234,48 @@
                             android:visibility="gone"
                             tools:visibility="visible" />
                     </LinearLayout>
+                </LinearLayout>
+
+                <!-- Erfolge, die dieser Flug ausgeloest hat: links das
+                     Pokal-Symbol, dahinter der Titel (bei mehreren Erfolgen
+                     alle, durch Komma getrennt). Nur sichtbar, wenn der Flug
+                     mindestens einen Erfolg ausgeloest hat; Farben setzt der
+                     Fragment-Code (Textfarbe der Karte). -->
+                <!-- Antippen oeffnet die Achievements-Seite (Ripple-Effekt). -->
+                <!-- Abstand wie überall zwischen den Abschnitten (16dp), damit
+                     QR-Code, Achievements und Karte gleich weit auseinander
+                     stehen. -->
+                <LinearLayout
+                    android:id="@+id/row_achievements"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="4dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <ImageView
+                        android:id="@+id/iv_achievement_icon"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="@null"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_achievement" />
+
+                    <TextView
+                        android:id="@+id/tv_achievements"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        tools:text="1. Flug · 10. Flug" />
                 </LinearLayout>
 
                 <!-- Karte mit der Flugstrecke: Der Flieger zeichnet die Linie
@@ -294,32 +346,52 @@
                     android:layout_marginTop="8dp"
                     android:orientation="horizontal">
 
+                    <!-- Flugzeugtyp: antippen oeffnet die Hangar-Seite
+                         dieses Typs (mit Ripple-Effekt). -->
+                    <!-- Kein Padding: Der Text muss exakt linksbündig mit der
+                         Kilometerangabe in der Zeile darüber stehen (das
+                         Padding würde ihn 4dp nach rechts schieben). -->
                     <TextView
                         android:id="@+id/tv_aircraft"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:contentDescription="@string/boarding_pass_aircraft_desc"
+                        android:focusable="true"
                         android:textSize="18sp"
                         android:textStyle="bold"
                         tools:text="Airbus A320" />
 
+                    <!-- Registrierung: antippen oeffnet die Hangar-Seite
+                         dieser Registrierung (mit Ripple-Effekt). -->
+                    <!-- Kein Padding: Der Text muss exakt rechtsbündig mit der
+                         Flugdauer in der Zeile darüber enden. -->
                     <TextView
                         android:id="@+id/tv_registration"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:contentDescription="@string/boarding_pass_registration_desc"
+                        android:focusable="true"
                         android:textSize="18sp"
                         android:textStyle="bold"
                         tools:text="D-AIPA" />
                 </LinearLayout>
 
-                <!-- Kommentar in Handschrift. -->
+                <!-- Kommentar in Handschrift: gleiche Schriftgröße wie
+                     Flugzeugtyp und Registrierung darüber, dazu kursiv. Der
+                     Abstand ist gleich dem zwischen km und Flugzeugtyp (8dp). -->
                 <TextView
                     android:id="@+id/tv_comment"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
+                    android:layout_marginTop="8dp"
                     android:fontFamily="@font/patrick_hand"
-                    android:textSize="24sp"
+                    android:textSize="18sp"
+                    android:textStyle="italic"
                     android:visibility="gone"
                     tools:text="Schöner Flug!"
                     tools:visibility="visible" />

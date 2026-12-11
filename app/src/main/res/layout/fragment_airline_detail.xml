@@ -312,6 +312,98 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
 
+            <!-- Neuester Flug mit dieser Airline als eigene Zeitstrahl-Zeile
+                 über der aufklappbaren Liste, ältester darunter - wie auf der
+                 Flugstrecken-Detailseite. -->
+            <LinearLayout
+                android:id="@+id/airline_last_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:orientation="vertical"
+                android:visibility="gone"
+                tools:visibility="visible" />
+
+            <!-- Kopfzeile der Flugliste: Aufklapp-Pfeile links UND rechts,
+                 Titel mittig mit Flugzahl; antippen klappt die Liste auf und
+                 zu - wie auf der Flugstrecken-Detailseite. -->
+            <LinearLayout
+                android:id="@+id/airline_list_header"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <ImageView
+                    android:id="@+id/iv_airline_list_toggle"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="8dp"
+                    android:contentDescription="@string/flight_route_list_toggle_desc"
+                    android:src="@drawable/ic_expand"
+                    android:visibility="gone"
+                    app:tint="?attr/colorOnSurfaceVariant"
+                    tools:visibility="visible" />
+
+                <TextView
+                    android:id="@+id/tv_airline_list_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    tools:visibility="visible" />
+
+                <ImageView
+                    android:id="@+id/iv_airline_list_toggle_end"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginStart="8dp"
+                    android:contentDescription="@string/flight_route_list_toggle_desc"
+                    android:src="@drawable/ic_expand"
+                    android:visibility="gone"
+                    app:tint="?attr/colorOnSurfaceVariant"
+                    tools:visibility="visible" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:id="@+id/airline_list_root"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <View
+                    android:id="@+id/airline_list_line"
+                    android:layout_width="2dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="25dp"
+                    android:background="@android:color/white" />
+
+                <LinearLayout
+                    android:id="@+id/airline_list"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </FrameLayout>
+
+            <!-- Ältester Flug mit dieser Airline als eigene Zeitstrahl-Zeile
+                 ganz unten. -->
+            <LinearLayout
+                android:id="@+id/airline_first_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:orientation="vertical"
+                android:visibility="gone"
+                tools:visibility="visible" />
+
             <TextView
                 android:id="@+id/tv_airline_empty"
                 android:layout_width="match_parent"

@@ -8,6 +8,9 @@ data class RouteDiscovery(
     val from: String,
     val to: String,
     val date: LocalDate,
+    /** Kennung des Eintrags, der die Strecke als Erster geflogen hat; Klick auf
+     *  die Kachel oeffnet dessen Bordkarte. */
+    val entryId: Long? = null,
     val aircraftType: String? = null,
     val registration: String? = null,
     val airline: String? = null,
@@ -67,6 +70,7 @@ object DiscoveryRoutes {
                     from = from,
                     to = to,
                     date = entry.date,
+                    entryId = entry.id,
                     aircraftType = entry.aircraftType?.trim()?.takeIf { it.isNotEmpty() },
                     registration = entry.registration?.trim()?.takeIf { it.isNotEmpty() },
                     airline = entry.airline?.trim()?.takeIf { it.isNotEmpty() }
@@ -103,6 +107,48 @@ object DiscoveryRoutes {
     /** Alle Strecken, die im angegebenen Jahr zum ersten Mal geflogen wurden. */
     fun firstFlownInYear(entries: List<LogbookEntry>, year: Int): List<RouteDiscovery> =
         firstFlown(entries)
+            .filter { it.date.year == year }
+            .sortedWith(compareByDescending<RouteDiscovery> { it.date }.thenBy { it.from })
+
+    /**
+     * Ermittelt zu jedem Layover-Ziel den frühesten Layover-Flug, unabhängig
+     * vom Jahr. Layover-Ziel ist das Ziel des Eintrags mit gesetztem
+     * Layover-Flag ([LogbookEntry.layover]), also das `toAirport` des
+     * Layover-Eintrags - dieselbe Definition wie in der Insights-Story.
+     * Innerhalb desselben Tages gewinnt der zuerst angelegte Eintrag.
+     */
+    fun firstLayover(entries: List<LogbookEntry>): List<RouteDiscovery> {
+        val seen = HashSet<String>()
+        val result = mutableListOf<RouteDiscovery>()
+        for (entry in entries.sortedWith(
+            compareBy<LogbookEntry> { it.date }.thenBy { it.id ?: Long.MAX_VALUE }
+        )) {
+            if (!entry.layover) continue
+            val from = entry.fromAirport.trim().uppercase()
+            val to = entry.toAirport.trim().uppercase()
+            if (from.isEmpty() || to.isEmpty()) continue
+            if (!seen.add(to)) continue
+            result.add(
+                RouteDiscovery(
+                    from = from,
+                    to = to,
+                    date = entry.date,
+                    entryId = entry.id,
+                    aircraftType = entry.aircraftType?.trim()?.takeIf { it.isNotEmpty() },
+                    registration = entry.registration?.trim()?.takeIf { it.isNotEmpty() },
+                    airline = entry.airline?.trim()?.takeIf { it.isNotEmpty() }
+                )
+            )
+        }
+        return result
+    }
+
+    /**
+     * Alle Layover-Ziele, die im angegebenen Jahr zum ersten Mal angeflogen
+     * wurden.
+     */
+    fun firstLayoverInYear(entries: List<LogbookEntry>, year: Int): List<RouteDiscovery> =
+        firstLayover(entries)
             .filter { it.date.year == year }
             .sortedWith(compareByDescending<RouteDiscovery> { it.date }.thenBy { it.from })
 

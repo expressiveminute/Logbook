@@ -157,6 +157,65 @@
                     android:layout_marginTop="6dp" />
             </LinearLayout>
 
+            <!-- Neuestes Layover als eigene Zeitstrahl-Zeile über der
+                 aufklappbaren Liste, ältestes darunter - wie auf der
+                 Flugstrecken-Detailseite. -->
+            <LinearLayout
+                android:id="@+id/layover_last_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:orientation="vertical"
+                android:visibility="gone"
+                tools:visibility="visible" />
+
+            <!-- Kopfzeile des Zeitstrahls: Aufklapp-Pfeile links UND rechts,
+                 Titel mittig mit Flugzahl (beide Pfeile gleich breit, daher
+                 exakt zentriert); antippen klappt die Liste auf und zu. -->
+            <LinearLayout
+                android:id="@+id/layover_list_header"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <ImageView
+                    android:id="@+id/iv_layover_list_toggle"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="8dp"
+                    android:contentDescription="@string/flight_route_list_toggle_desc"
+                    android:src="@drawable/ic_expand"
+                    android:visibility="gone"
+                    app:tint="?attr/colorOnSurfaceVariant"
+                    tools:visibility="visible" />
+
+                <TextView
+                    android:id="@+id/tv_layover_list_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    tools:visibility="visible" />
+
+                <ImageView
+                    android:id="@+id/iv_layover_list_toggle_end"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginStart="8dp"
+                    android:contentDescription="@string/flight_route_list_toggle_desc"
+                    android:src="@drawable/ic_expand"
+                    android:visibility="gone"
+                    app:tint="?attr/colorOnSurfaceVariant"
+                    tools:visibility="visible" />
+            </LinearLayout>
+
             <FrameLayout
                 android:id="@+id/timeline_root"
                 android:layout_width="match_parent"
@@ -169,7 +228,7 @@
                     android:layout_width="2dp"
                     android:layout_height="match_parent"
                     android:layout_marginStart="25dp"
-                    android:background="?attr/colorPrimaryContainer" />
+                    android:background="@android:color/white" />
 
                 <LinearLayout
                     android:id="@+id/layover_timeline"
@@ -177,6 +236,16 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical" />
             </FrameLayout>
+
+            <!-- Ältestes Layover als eigene Zeitstrahl-Zeile ganz unten. -->
+            <LinearLayout
+                android:id="@+id/layover_first_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:orientation="vertical"
+                android:visibility="gone"
+                tools:visibility="visible" />
 
             <TextView
                 android:id="@+id/tv_empty"

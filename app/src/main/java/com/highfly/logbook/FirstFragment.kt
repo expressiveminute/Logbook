@@ -1,6 +1,7 @@
 package com.highfly.logbook
 
 import android.content.Context
+import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -20,12 +21,17 @@ import android.view.ViewTreeObserver
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.highfly.logbook.databinding.FragmentFirstBinding
+import com.highfly.logbook.worldglobe.Coord
+import com.highfly.logbook.worldglobe.GlobeScene
+import com.highfly.logbook.worldglobe.RouteBuilder
+import com.highfly.logbook.worldglobe.WorldGlobePreviewView
 import kotlin.math.roundToInt
 
 class FirstFragment : LogbookFragment() {
@@ -114,14 +120,17 @@ class FirstFragment : LogbookFragment() {
     }
 
     private fun hideScanButton() {
-        binding.btnScanBoardingPass.visibility = View.GONE
+        _binding?.btnScanBoardingPass?.visibility = View.GONE
     }
 
     private fun updateFabVisibility() {
-        val scroll = binding.dashboardScroll
+        // Der Scroll-Listener und gepostete Aufrufe können nach onDestroyView
+        // eintreffen - dann ist _binding null (Crash guard).
+        val b = _binding ?: return
+        val scroll = b.dashboardScroll
         val contentScrolls = scroll.canScrollVertically(-1) || scroll.canScrollVertically(1)
         val showFab = !contentScrolls || scroll.canScrollVertically(1)
-        val fab = binding.fabAdd
+        val fab = b.fabAdd
         val target = if (showFab) View.VISIBLE else View.GONE
         if (fab.visibility == target) return
         if (target == View.GONE) hideScanButton()
@@ -167,9 +176,14 @@ class FirstFragment : LogbookFragment() {
         // Navigationszeile, wo das Fragment samt Ansicht neu aufgebaut wird.
         // refresh() rendert bei einem Cache-Treffer sofort ohne Lag.
         refresh()
+        // GL-Rendering der Weltkugel-Preview wieder anstossen.
+        forEachGlobePreview { it.hostResume() }
     }
 
     override fun onPause() {
+        // GL-Rendering der Weltkugel-Preview stoppen (spart CPU/GPU, solange
+        // eine andere Seite oben liegt).
+        forEachGlobePreview { it.hostPause() }
         super.onPause()
         DashboardEvents.onFilterChanged = null
     }
@@ -177,9 +191,22 @@ class FirstFragment : LogbookFragment() {
     override fun onDestroyView() {
         longPressRunnable?.let(longPressHandler::removeCallbacks)
         longPressRunnable = null
+        forEachGlobePreview { it.hostPause() }
         super.onDestroyView()
         TileValueAnimator.cancelAll()
         _binding = null
+    }
+
+    /** Wendet [action] auf jede Weltkugel-Preview im Kachelraster an. */
+    private fun forEachGlobePreview(action: (WorldGlobePreviewView) -> Unit) {
+        val container = _binding?.gridTiles ?: return
+        for (i in 0 until container.childCount) {
+            val row = container.getChildAt(i) as? ViewGroup ?: continue
+            for (j in 0 until row.childCount) {
+                val tile = row.getChildAt(j) as? ViewGroup ?: continue
+                tile.findViewById<WorldGlobePreviewView>(R.id.tile_globe_preview)?.let(action)
+            }
+        }
     }
 
     /**
@@ -222,7 +249,7 @@ class FirstFragment : LogbookFragment() {
                 cached.entries,
                 cached.hasSeatData,
                 animate = false,
-                globeContent = cached.globe
+                globeRoutes = cached.globeRoutes
             )
             return
         }
@@ -280,15 +307,13 @@ class FirstFragment : LogbookFragment() {
             val hasSeatData = DashboardStats.flightTypeEntries(appContext)
                 .any { !it.seat.isNullOrBlank() }
 
-            // Inhalt der Weltkugel-Kachel: Länder und die geflogenen Routen
+            // Inhalt der Weltkugel-Preview: die geflogenen Routen und Flughäfen
             // der gefilterten Einträge (wie die übrigen Kacheln folgt auch die
-            // Kugel dem Dashboard-Filter).
-            val globeResult = GlobeRoutes.compute(entries) { AirportData.location(appContext, it) }
-            val globeContent = GlobeView.Content(
-                countries = CountryShapes.load(appContext).orEmpty(),
-                routes = globeResult.routes,
-                airports = globeResult.airports
-            )
+            // Kugel dem Dashboard-Filter). Szene kommt aus dem neuen Paket
+            // worldglobe (RouteBuilder), Koordinaten über AirportData.
+            val globeResult = RouteBuilder.build(entries) { code ->
+                AirportData.location(appContext, code)?.let { Coord(it.lat, it.lon) }
+            }
 
             view?.post {
                 if (generation != loadGeneration || _binding == null) return@post
@@ -307,7 +332,7 @@ class FirstFragment : LogbookFragment() {
                     passengers,
                     time,
                     hasSeatData,
-                    globeContent
+                    globeResult
                 )
                 renderGrid(
                     DashboardPrefs.readRows(binding.root.context),
@@ -320,7 +345,7 @@ class FirstFragment : LogbookFragment() {
                     entries,
                     hasSeatData,
                     animate = true,
-                    globeContent = globeContent
+                    globeRoutes = globeResult
                 )
             }
         }.start()
@@ -346,7 +371,7 @@ class FirstFragment : LogbookFragment() {
         entries: List<LogbookEntry>,
         hasSeatData: Boolean = true,
         animate: Boolean = true,
-        globeContent: GlobeView.Content = GlobeView.Content()
+        globeRoutes: GlobeScene = GlobeScene.EMPTY
     ) {
         TileValueAnimator.cancelAll()
         container.removeAllViews()
@@ -435,7 +460,7 @@ class FirstFragment : LogbookFragment() {
                 }
 
                 val pieView = tileContainer.findViewById<PieChartView>(R.id.tile_pie_chart)
-                val globePreview = tileContainer.findViewById<GlobeView>(R.id.tile_globe_preview)
+                val globePreview = tileContainer.findViewById<WorldGlobePreviewView>(R.id.tile_globe_preview)
                 if (isDistance) {
                     populateDistanceTile(tileContainer, distance, animate)
                 } else if (isCo2) {
@@ -447,21 +472,60 @@ class FirstFragment : LogbookFragment() {
                 } else if (isTime) {
                     populateTimeTile(tileContainer, timeMinutes, entries, animate)
                 } else if (tileId == "globe") {
-                    // Die Weltkugel-Kachel zeigt eine kleine, langsam rotierende
-                    // Kugel mit den geflogenen Routen - nicht bedienbar, dafür
-                    // ohne Beschriftung (zu klein in der Kachel).
+                    // Die Weltkugel-Kachel zeigt die leichte OpenGL-Preview-Kugel
+                    // (Paket com.highfly.logbook.worldglobe): texturierte Sphaere
+                    // mit gebakenen Grenzen, auf ~20 fps gedrosselt und
+                    // WHEN_DIRTY - im Stand ohne Bewegung kein Rendering. Tippen
+                    // oeffnet die neue Detailseite (WorldGlobeFragment).
                     iconView.visibility = View.GONE
                     tileContainer.findViewById<View>(R.id.ll_tile_top_right).visibility = View.GONE
                     pieView.visibility = View.GONE
                     globePreview.visibility = View.VISIBLE
-                    globePreview.interactive = false
-                    globePreview.autoRotate = true
-                    // Flugstrecken in der Akzentfarbe des Schemas, die
-                    // Flughafen-Punkte/-Badges in der Primärfarbe - wie auf
-                    // der grossen Kugelseite.
-                    globePreview.setColors(AirlineSchemes.accentColor(tileContainer.context))
-                    globePreview.setPointColor(AirlineSchemes.primaryColor(tileContainer.context))
-                    globePreview.setContent(globeContent)
+                    if (!globePreview.glSupported) {
+                        // Kein GLES2 auf dem Geraet: stattdessen das Icon zeigen.
+                        globePreview.visibility = View.GONE
+                        iconView.visibility = View.VISIBLE
+                        iconView.setImageResource(tile.iconRes)
+                        tileNameView.text = tileName(tile, entries)
+                    } else {
+                        // Nur die Kugel selbst im Bild: Beschriftung weg, Innen-
+                        // Padding der Kachel null und die Preview füllt die ganze
+                        // Kachel randlos (kein schwarzer Rand um die Kugel).
+                        tileNameView.visibility = View.GONE
+                        val globeCard = tileContainer.findViewById<com.google.android.material.card.MaterialCardView>(R.id.tile_card)
+                        (globeCard.getChildAt(0) as? ViewGroup)?.setPadding(0, 0, 0, 0)
+                        (globePreview.layoutParams as? ConstraintLayout.LayoutParams)?.let { lp ->
+                            lp.topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+                            lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+                            lp.startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+                            lp.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+                            lp.setMargins(0, 0, 0, 0)
+                            globePreview.layoutParams = lp
+                        }
+                        // Kreis-Clip um die Kugel: Selbst wenn eine GPU die
+                        // transluzente Surface opak compositet, können so keine
+                        // schwarzen View-Ecken um die Kugel sichtbar sein - nur
+                        // die Kugel verdeckt die Flugzeuge dahinter.
+                        globePreview.outlineProvider = object : android.view.ViewOutlineProvider() {
+                            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                                outline.setOval(0, 0, view.width, view.height)
+                            }
+                        }
+                        globePreview.clipToOutline = true
+                        globePreview.autoRotate = true
+                        globePreview.tapListener = WorldGlobePreviewView.TapListener { openTile("globe") }
+                        // Anfangsdrehung auf die Homebase ausrichten (in der
+                        // Bildmitte), Fallback 15° Ost (Europa).
+                        val homebaseLon = Homebase.current
+                            ?.let { AirportData.location(tileContainer.context, it) }?.lon
+                        globePreview.setFocusLongitude(homebaseLon ?: 15.0)
+                        // Routen in der Akzentfarbe des Schemas, Airports als
+                        // weisse Punkte - wie frueher auf der Canvas-Preview.
+                        globePreview.setFlightData(
+                            globeRoutes,
+                            AirlineSchemes.accentColor(tileContainer.context)
+                        )
+                    }
                 } else if (ChartData.isPieChart(tileId)) {
                     iconView.visibility = if (tileId == "function") View.VISIBLE else View.GONE
                     tileContainer.findViewById<View>(R.id.ll_tile_top_right).visibility = View.GONE
@@ -517,6 +581,13 @@ class FirstFragment : LogbookFragment() {
                     card,
                     DashboardPrefs.TilePosition(rowIndex, column)
                 )
+                if (tileId == "globe") {
+                    // Weltkugel-Kachel: keine Kachelfläche hinter der transluzenten
+                    // GL-Kugel - der Rand um die Kugel bleibt transparent, nur die
+                    // Kugel selbst ist im Bild.
+                    card.setCardBackgroundColor(Color.TRANSPARENT)
+                    card.strokeWidth = 0
+                }
                 card.setOnClickListener {
                     if (tileId == "time") {
                         openTimeTile()
@@ -738,10 +809,9 @@ class FirstFragment : LogbookFragment() {
         return builder
     }
 
-    private fun unitColor(): Int = MaterialColors.getColor(
-        binding.root,
-        com.google.android.material.R.attr.colorOnSurfaceVariant
-    )
+    // Einheiten hinter den grossen Zahlen (z. B. "(35 %)", "of 42", "km",
+    // "nm", "h", "d") stehen in Weiss wie die Zahl selbst.
+    private fun unitColor(): Int = Color.WHITE
 
     /** Hängt Zahl und Einheit (klein, anderfarbig) an [builder] an. */
     private fun appendUnitStyled(
@@ -1088,7 +1158,7 @@ class FirstFragment : LogbookFragment() {
             val passengers: PassengersCalculator.Summary,
             val timeMinutes: Int,
             val hasSeatData: Boolean,
-            val globe: GlobeView.Content = GlobeView.Content()
+            val globeRoutes: GlobeScene = GlobeScene.EMPTY
         )
 
         private var snapshot: DashboardSnapshot? = null

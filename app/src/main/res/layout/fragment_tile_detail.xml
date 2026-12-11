@@ -283,6 +283,44 @@
                 android:visibility="gone"
                 tools:visibility="visible" />
 
+            <!-- Sortierung der Kachel "Flughäfen": rechts unter der Höhen-
+                 Skizze (höchster/niedrigster Flughafen) und direkt über der
+                 Dreilettercode-Liste, als diskreter Text wie die Sortierung
+                 der Flugrouten-Kachel (Beschriftung links neben dem
+                 anklickbaren Wort). Nur bei der Kachel "Flughäfen" sichtbar. -->
+            <LinearLayout
+                android:id="@+id/airport_sort_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="end"
+                android:orientation="horizontal"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <TextView
+                    android:id="@+id/tv_airport_sort_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_vertical"
+                    android:labelFor="@id/tv_airport_sort"
+                    android:maxLines="2"
+                    android:text="@string/layover_sort_label"
+                    android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+                <TextView
+                    android:id="@+id/tv_airport_sort"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:padding="8dp"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="?attr/colorPrimary"
+                    tools:text="@string/airport_sort_count" />
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/tv_aircraft_title"
                 android:layout_width="match_parent"

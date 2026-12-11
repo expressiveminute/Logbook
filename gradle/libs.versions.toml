@@ -14,6 +14,12 @@ osmdroid = "6.1.18"
 viewpager2 = "1.0.0"
 zxingCore = "3.5.3"
 zxingAndroidEmbedded = "4.3.0"
+# WorldWindKotlin (Apache-2.0) für die 3D-Detailkugel. Gepinnt auf 2.0.0:
+# ab 2.0.3 wurde die Lib mit Kotlin 2.4 gebaut (Metadaten 2.4), die unser
+# AGP-9.4-Compiler (Kotlin 2.2.0) nicht lesen kann; 2.0.0 nutzt Kotlin 2.3.
+worldwind = "2.0.0"
+# Core Library Desugaring, von WorldWindKotlin (worldwind-android) verlangt.
+desugar = "2.1.5"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -30,6 +36,8 @@ osmdroid = { group = "org.osmdroid", name = "osmdroid-android", version.ref = "o
 androidx-viewpager2 = { group = "androidx.viewpager2", name = "viewpager2", version.ref = "viewpager2" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxingCore" }
 zxing-android-embedded = { group = "com.journeyapps", name = "zxing-android-embedded", version.ref = "zxingAndroidEmbedded" }
+worldwind-android = { group = "earth.worldwind", name = "worldwind-android", version.ref = "worldwind" }
+android-desugar = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugar" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

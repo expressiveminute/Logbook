@@ -25,7 +25,8 @@ import com.highfly.logbook.databinding.FragmentBoardingPassBinding
  * Reiseart-Kachel auf mittiger Höhe der Flugnummer (rechts bündig); darunter
  * das Datum (bündig zur Flugnummer, gleiche Schriftgröße fett) mit der
  * Funktionskachel auf seiner mittigen Höhe - beide Kacheln klein (16 sp,
- * 32 dp hoch), deutlich kleiner als Flugnummer und Datum;
+ * 32 dp hoch), deutlich kleiner als Flugnummer und Datum; darunter, wenn
+ * vorhanden, die Erfolge, die der Flug ausgelöst hat (Pokal-Symbol + Titel);
  * dann links ein quadratischer QR-Code, dessen rechter weißer Rand in der
  * Bildschirmmitte
  * sitzt, rechts daneben oben die Reiseklasse in der Klassenfarbe mit dem
@@ -67,8 +68,8 @@ class BoardingPassFragment : LogbookFragment() {
         const val QR_PX = 1024
 
         /** Schriftgrößen-Grenzen der Strecke neben dem QR-Code, in sp. */
-        const val ROUTE_MAX_SP = 28f
-        const val ROUTE_MIN_SP = 14f
+        const val ROUTE_MAX_SP = 14f
+        const val ROUTE_MIN_SP = 7f
 
         /** So lange bleiben die Hinweis-Knöpfe nach dem Öffnen eingeblendet. */
         const val HINT_MS = 2000L
@@ -143,22 +144,64 @@ class BoardingPassFragment : LogbookFragment() {
         }
 
         // Streckenbeschriftung nach dem ersten Layout dynamisch so groß wie
-        // möglich in die Spalte neben dem QR-Code einpassen (je nach
+        // möglich in die Zeile unter der Flugnummer einpassen (je nach
         // Bildschirmbreite).
-        binding.qrInfo.doOnNextLayout {
-            binding.qrInfo.post { fitRouteTextSize() }
+        binding.tvRoute.doOnNextLayout {
+            binding.tvRoute.post { fitRouteTextSize() }
         }
     }
 
     /**
      * Setzt die Schriftgröße von „FROM - TO“ so, dass der Text in einer
-     * Zeile in die Spalte rechts neben dem QR-Code passt: Maßstab linear
+     * Zeile in die Zeile unter der Flugnummer passt: Maßstab linear
      * aus der gemessenen Breite bei Maximalgröße, gedeckelt auf
      * [ROUTE_MAX_SP]..[ROUTE_MIN_SP].
      */
+    /**
+     * Zeigt unter dem Datum die Erfolge an, die dieser Flug ausgelöst hat:
+     * links das Pokal-Symbol, dahinter die Titel (bei mehreren durch Komma
+     * getrennt). Die Auswertung läuft wie auf der Achievements- und
+     * Eintragsseite über das ganze Logbuch ([Achievements.evaluate]) auf einem
+     * Hintergrund-Thread, weil die Länderdaten geladen werden. Ohne Erfolg
+     * bleibt die Zeile weg.
+     */
+    private fun bindAchievements(entry: LogbookEntry, textColor: Int) {
+        val appContext = requireContext().applicationContext
+        val entryId = entry.id ?: run {
+            binding.rowAchievements.visibility = View.GONE
+            return
+        }
+        val root = binding.root
+        Thread {
+            val titles = Achievements.evaluate(appContext).reached
+                .filter { it.entry.id == entryId }
+                .map { it.title(appContext) }
+            root.post {
+                if (_binding == null) return@post
+                if (titles.isEmpty()) {
+                    binding.rowAchievements.visibility = View.GONE
+                    binding.rowAchievements.setOnClickListener(null)
+                } else {
+                    val joined = titles.joinToString(", ")
+                    binding.ivAchievementIcon.setColorFilter(textColor)
+                    binding.tvAchievements.text = joined
+                    binding.tvAchievements.setTextColor(textColor)
+                    binding.rowAchievements.contentDescription = getString(
+                        R.string.boarding_pass_achievement_desc, joined
+                    ) + " · " + getString(R.string.boarding_pass_achievements_desc)
+                    // Antippen: zur Achievements-Seite springen.
+                    binding.rowAchievements.setOnClickListener {
+                        findNavController().navigate(R.id.action_boarding_pass_to_achievements)
+                    }
+                    binding.rowAchievements.visibility = View.VISIBLE
+                }
+            }
+        }.start()
+    }
+
     private fun fitRouteTextSize() {
         val route = binding.tvRoute
-        if (route.visibility != View.VISIBLE || binding.qrInfo.width <= 0) return
+        if (route.visibility != View.VISIBLE || route.width <= 0) return
         val text = route.text?.toString().orEmpty()
         if (text.isEmpty()) return
         val density = resources.displayMetrics.scaledDensity
@@ -168,7 +211,7 @@ class BoardingPassFragment : LogbookFragment() {
         paint.textSize = maxPx
         val needed = paint.measureText(text)
         if (needed <= 0f) return
-        val size = (maxPx * binding.qrInfo.width / needed).coerceIn(minPx, maxPx)
+        val size = (maxPx * route.width / needed).coerceIn(minPx, maxPx)
         route.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
     }
 
@@ -411,7 +454,7 @@ class BoardingPassFragment : LogbookFragment() {
         if (entry.layover && layoverHours != null) {
             binding.rowLayover.visibility = View.VISIBLE
             binding.tvLayoverText.text = resources.getQuantityString(
-                R.plurals.boarding_pass_layover_hours, layoverHours, entry.toAirport, layoverHours
+                R.plurals.boarding_pass_layover_hours, layoverHours, layoverHours
             )
             binding.layoverClock.setColors(secondaryText, textColor)
             binding.layoverClock.playOnce()
@@ -435,21 +478,48 @@ class BoardingPassFragment : LogbookFragment() {
             binding.tvFlightTime.visibility = View.GONE
         }
 
-        // Flugzeugmuster und Registrierung.
+        // Flugzeugmuster und Registrierung. Beide sind antippen: der Typ
+        // öffnet die Hangar-Seite des Typs, die Registrierung die Hangar-
+        // Seite der Registrierung.
         val aircraft = entry.aircraftType?.trim()?.takeIf { it.isNotEmpty() }
         if (aircraft != null) {
             binding.tvAircraft.text = aircraft
             binding.tvAircraft.visibility = View.VISIBLE
+            binding.tvAircraft.setOnClickListener {
+                findNavController().navigate(
+                    R.id.action_boarding_pass_to_aircraft_flights,
+                    bundleOf(
+                        AircraftFlightsFragment.ARG_MODE to AircraftFlightsFragment.MODE_TYPE,
+                        AircraftFlightsFragment.ARG_VALUE to aircraft
+                    )
+                )
+            }
         } else {
             binding.tvAircraft.visibility = View.GONE
+            binding.tvAircraft.setOnClickListener(null)
         }
         val registration = entry.registration?.trim()?.takeIf { it.isNotEmpty() }
         if (registration != null) {
             binding.tvRegistration.text = registration
             binding.tvRegistration.visibility = View.VISIBLE
+            // Tipp auf die Registrierung: direkt zur Hangar-Seite dieser
+            // Registrierung springen.
+            binding.tvRegistration.setOnClickListener {
+                findNavController().navigate(
+                    R.id.action_boarding_pass_to_aircraft_flights,
+                    bundleOf(
+                        AircraftFlightsFragment.ARG_MODE to AircraftFlightsFragment.MODE_REG,
+                        AircraftFlightsFragment.ARG_VALUE to registration
+                    )
+                )
+            }
         } else {
             binding.tvRegistration.visibility = View.GONE
+            binding.tvRegistration.setOnClickListener(null)
         }
+
+        // Erfolge, die dieser Flug ausgelöst hat, unter dem Datum anzeigen.
+        bindAchievements(entry, textColor)
 
         // Kommentar in Handschrift (Patrick Hand, OFL).
         val comment = entry.comment?.trim()?.takeIf { it.isNotEmpty() }

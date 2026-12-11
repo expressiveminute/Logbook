@@ -209,12 +209,8 @@ class MainActivity : AppCompatActivity() {
         val periodKey = Settings.getDefaultPeriodKey(this)
         binding.tvFilterFlightType.text = FlightTypeOptions.label(this, typeKey)
         binding.tvFilterPeriod.text = PeriodOptions.headerLabel(this, periodKey)
-        // Die Filterschrift ("All Flights"/"All Time") steht immer in der
-        // Akzentfarbe - bei einem Airline-Schema in dessen Akzentfarbe.
-        val filterTextColor = MaterialColors.getColor(
-            binding.tvFilterFlightType,
-            com.google.android.material.R.attr.colorPrimary
-        )
+        // Die Filterschrift ("All Flights"/"All Time") steht immer in Weiss.
+        val filterTextColor = android.graphics.Color.WHITE
         binding.tvFilterFlightType.setTextColor(filterTextColor)
         binding.tvFilterPeriod.setTextColor(filterTextColor)
         val weight = if (
@@ -239,7 +235,7 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Glow um ein Filterwort, solange sein Filter aktiv ist: Die Schrift
-     * pulsiert in der Akzentfarbe um die Buchstaben herum, wie ein Leuchten,
+     * pulsiert in Weiss um die Buchstaben herum, wie ein Leuchten,
      * damit sofort klar ist, dass oben ein Filter wirkt. Ohne aktiven Filter
      * bleibt das Wort schlicht; sind Systemanimationen abgeschaltet, leuchtet
      * der Glow statisch ohne Puls. Der Puls ist bewusst auffaellig (10 dp
@@ -255,12 +251,10 @@ class MainActivity : AppCompatActivity() {
             view.setShadowLayer(0f, 0f, 0f, 0)
             return
         }
-        val accent = MaterialColors.getColor(
-            view, com.google.android.material.R.attr.colorPrimary
-        )
+        val glowColor = android.graphics.Color.WHITE
         val glowRadius = 10f * resources.displayMetrics.density
         if (!animationsEnabled()) {
-            view.setShadowLayer(glowRadius, 0f, 0f, accent)
+            view.setShadowLayer(glowRadius, 0f, 0f, glowColor)
             return
         }
         val animator = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -271,7 +265,7 @@ class MainActivity : AppCompatActivity() {
                 // Sinus-Puls: weich auf- und abschwellen statt harter Kante.
                 val pulse =
                     kotlin.math.sin((it.animatedValue as Float) * Math.PI).toFloat()
-                view.setShadowLayer(glowRadius * pulse, 0f, 0f, accent)
+                view.setShadowLayer(glowRadius * pulse, 0f, 0f, glowColor)
             }
             start()
         }
@@ -347,33 +341,26 @@ class MainActivity : AppCompatActivity() {
             binding.tvDashboardSubtitle.visibility = View.GONE
         }
 
-        // Story-Knopf: Bei einem Airline-Schema steht der Knopf in der
-        // Primärfarbe der Airline, Schrift und Icon in deren Akzentfarbe
-        // (colorPrimary des Themes); sonst die Tonal-Standardfarben.
+        // Story-Knopf: Schrift und Icon stehen immer in Weiss. Bei einem
+        // Airline-Schema steht der Knopf selbst in der Primärfarbe der
+        // Airline; sonst in der Tonal-Standardfarbe.
         val storyButton = binding.btnDashboardStory
         val scheme = AirlineSchemes.byKey(Settings.getAccentColor(this))
+        val white = android.graphics.Color.WHITE
+        storyButton.setTextColor(white)
         if (scheme != null) {
-            val accent = MaterialColors.getColor(
-                storyButton, com.google.android.material.R.attr.colorPrimary
-            )
             storyButton.backgroundTintList = ColorStateList.valueOf(
                 androidx.core.content.ContextCompat.getColor(this, scheme.tileBackgroundRes)
             )
-            storyButton.setTextColor(accent)
-            storyButton.iconTint = ColorStateList.valueOf(accent)
+            storyButton.iconTint = ColorStateList.valueOf(white)
         } else {
-            val onTonal = MaterialColors.getColor(
-                storyButton,
-                com.google.android.material.R.attr.colorOnSecondaryContainer
-            )
             storyButton.backgroundTintList = ColorStateList.valueOf(
                 MaterialColors.getColor(
                     storyButton,
                     com.google.android.material.R.attr.colorSecondaryContainer
                 )
             )
-            storyButton.setTextColor(onTonal)
-            storyButton.iconTint = ColorStateList.valueOf(onTonal)
+            storyButton.iconTint = ColorStateList.valueOf(white)
         }
     }
 
@@ -487,7 +474,7 @@ class MainActivity : AppCompatActivity() {
         val showHeader = dest == R.id.nav_dashboard
         val isAddEntry = dest == R.id.nav_add_entry
         // Weltkarte und Weltkugel haben keine schwebende Navigationsleiste.
-        val isWorldMap = dest == R.id.nav_world_map || dest == R.id.nav_globe
+        val isWorldMap = dest == R.id.nav_world_map || dest == R.id.nav_globe || dest == R.id.nav_globe_ww || dest == R.id.nav_world_globe
         val isImport = dest == R.id.nav_import
 
         binding.appBar.visibility = if (showHeader) View.VISIBLE else View.GONE

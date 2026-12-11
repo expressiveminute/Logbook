@@ -31,7 +31,7 @@
                 android:layout_height="wrap_content"
                 android:paddingTop="8dp"
                 android:text="@string/tile_radiation"
-                android:textColor="?attr/colorPrimary"
+                android:textColor="@android:color/white"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 

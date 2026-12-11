@@ -1,5 +1,8 @@
 package com.highfly.logbook
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
@@ -9,9 +12,11 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.text.TextPaint
 import android.text.TextUtils
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import com.google.android.material.color.MaterialColors
 
 class BarChartView @JvmOverloads constructor(
@@ -90,6 +95,12 @@ class BarChartView @JvmOverloads constructor(
     private var valueInsideBar = false
     private var valueRightAligned = false
 
+    /** Übergang beim animierten Neuordnen: Label -> (alter Index, alter Wert). */
+    private var animFrom: Map<String, Pair<Int, Int>>? = null
+    private var animFromSize = 0
+    private var animStartMs = 0L
+    private var itemAnimator: ValueAnimator? = null
+
     /**
      * Zweizeiliges Layout im Aufbau der Airlines-Zeilen: ein Balken über die
      * volle Zeilenhöhe in der translucenten Primärfarbe der Listenbalken (wie
@@ -155,11 +166,65 @@ class BarChartView @JvmOverloads constructor(
         subPaint.textAlign = Paint.Align.LEFT
     }
 
-    fun setItems(data: List<Item>) {
+    fun setItems(data: List<Item>, animate: Boolean = false) {
+        if (animate && items.isNotEmpty() && animationsEnabled()) {
+            // alten Stand merken: Label -> (alter Index, alter Wert)
+            animFrom = items.mapIndexed { index, item -> item.label to (index to item.count) }
+                .toMap()
+            animFromSize = items.size
+            animStartMs = SystemClock.uptimeMillis()
+            itemAnimator?.cancel()
+            itemAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = ITEM_ANIMATION_MS
+                interpolator = DecelerateInterpolator()
+                addUpdateListener { invalidate() }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        animFrom = null
+                        invalidate()
+                    }
+                })
+                start()
+            }
+        } else {
+            itemAnimator?.cancel()
+            itemAnimator = null
+            animFrom = null
+        }
         items.clear()
         items.addAll(data)
         requestLayout()
         invalidate()
+    }
+
+    /**
+     * Fortschritt der Neuordnungs-Animation (0..1) oder null, wenn keine
+     * läuft. Balken, deren Label schon im alten Stand vorkam, gleiten von
+     * ihrer alten Position zur neuen; neue Balken schieben von unten nach.
+     */
+    private fun animProgress(): Float? {
+        if (animFrom == null) return null
+        val t = (SystemClock.uptimeMillis() - animStartMs) / ITEM_ANIMATION_MS.toFloat()
+        if (t >= 1f) {
+            animFrom = null
+            return null
+        }
+        return t.coerceIn(0f, 1f)
+    }
+
+    /** Ob Systemanimationen laufen dürfen (Einstellung "Animationsdauer"). */
+    private fun animationsEnabled(): Boolean =
+        android.provider.Settings.Global.getFloat(
+            context.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        ) != 0f
+
+    override fun onDetachedFromWindow() {
+        itemAnimator?.cancel()
+        itemAnimator = null
+        animFrom = null
+        super.onDetachedFromWindow()
     }
 
     /**
@@ -372,10 +437,21 @@ class BarChartView @JvmOverloads constructor(
 
         val barRect = RectF()
 
+        val animT = animProgress()
         items.forEachIndexed { index, item ->
-            val barTop = topPadding + index * (rowHeight + gap)
+            val baseTop = topPadding + index * (rowHeight + gap)
+            var barTop = baseTop
+            var countF = item.count.toFloat()
+            if (animT != null) {
+                val src = animFrom?.get(item.label)
+                // Unbekannte Balken starten unterhalb des alten Endes.
+                val srcIndex = src?.first ?: animFromSize
+                val srcCount = src?.second?.toFloat() ?: 0f
+                barTop = baseTop + (srcIndex - index) * (rowHeight + gap) * (1f - animT)
+                countF = srcCount + (item.count - srcCount) * animT
+            }
             val barBottom = barTop + rowHeight
-            val barWidth = usableBarWidth * barFraction * item.count / maxCount.toFloat()
+            val barWidth = usableBarWidth * barFraction * countF / maxCount.toFloat()
             val barRight = barLeft + barWidth
 
             drawRank(canvas, index, barTop, barBottom)
@@ -731,6 +807,9 @@ class BarChartView @JvmOverloads constructor(
 
         /** Mindestanteil der Balkenbreite, damit sehr kurze Werte sichtbar bleiben. */
         const val MIN_BAR_FRACTION = 0.06f
+
+        /** Dauer der Animation, mit der sich die Balken nach einer neuen Sortierung neu formieren. */
+        const val ITEM_ANIMATION_MS = 320L
 
         /**
          * Deckkraft des Balkens im zweizeiligen Layout (Layover): dieselbe wie

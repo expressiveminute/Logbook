@@ -3,6 +3,7 @@ package com.highfly.logbook
 import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.text.SpannableStringBuilder
@@ -184,12 +185,8 @@ class EntryListAdapter(
         private val binding: ItemEntryMonthBinding
     ) : RecyclerView.ViewHolder(binding.root) {
         fun bind(month: YearMonth) {
-            binding.tvEntryMonth.setTextColor(
-                MaterialColors.getColor(
-                    binding.tvEntryMonth,
-                    com.google.android.material.R.attr.colorPrimary,
-                )
-            )
+            // Monat und Jahr oben rechts in der Akzentfarbe des aktiven Schemas.
+            binding.tvEntryMonth.setTextColor(AirlineSchemes.accentColor(context))
             binding.tvEntryMonth.text = context.getString(
                 R.string.entries_month,
                 month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()),
@@ -382,9 +379,8 @@ class EntryListAdapter(
         )
         route.append(entry.toAirport)
         item.itemRoute.text = route
-        item.itemRoute.setTextColor(if (upcoming) grayTone else MaterialColors.getColor(
-            item.itemRoute, com.google.android.material.R.attr.colorPrimary
-        ))
+        // Flugroute oben mittig in Weiss.
+        item.itemRoute.setTextColor(if (upcoming) grayTone else Color.WHITE)
 
         val meta = listOfNotNull(
             entry.aircraftType?.takeIf { it.isNotBlank() },
@@ -400,9 +396,26 @@ class EntryListAdapter(
         item.itemTypeMeta.visibility = if (upcoming) View.GONE else View.VISIBLE
 
         item.itemFlightType.text = entry.flightType.orEmpty()
-        item.itemFlightType.setTextColor(if (upcoming) grayTone else MaterialColors.getColor(
-            item.itemFlightType, com.google.android.material.R.attr.colorOnSurfaceVariant
-        ))
+        // Reiseart als Kästchen in der Farbe der Reiseart mit weisser
+        // Schrift (wie auf der Bordkarte, nur mit leicht abgerundeten
+        // Ecken); geplante Flüge und unbekannte Arten bleiben schlicht.
+        val typeColorRes = BoardingPassLogic.typeColorRes(entry.flightType)
+        if (!upcoming && typeColorRes != null) {
+            val typeColor = ContextCompat.getColor(context, typeColorRes)
+            val chipBg = android.graphics.drawable.GradientDrawable().apply {
+                setColor(typeColor)
+                cornerRadius = 6f * context.resources.displayMetrics.density
+            }
+            item.itemFlightType.background = chipBg
+            item.itemFlightType.setTextColor(Color.WHITE)
+        } else {
+            item.itemFlightType.background = null
+            item.itemFlightType.setTextColor(
+                if (upcoming) grayTone else MaterialColors.getColor(
+                    item.itemFlightType, com.google.android.material.R.attr.colorOnSurfaceVariant
+                )
+            )
+        }
 
         // Achievement-Medaille rechts neben der Reiseart, wenn der Flug einen
         // Erfolg ausgelöst hat: der Pokal der Achievements-Kachel (fixes Icon),

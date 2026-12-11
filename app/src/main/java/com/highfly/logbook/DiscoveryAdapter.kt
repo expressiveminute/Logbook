@@ -26,7 +26,8 @@ import java.util.Locale
  * darunter.
  */
 class DiscoveryAdapter(
-    private val context: Context
+    private val context: Context,
+    private val onRouteClick: (RouteDiscovery) -> Unit = {}
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     /** Eine Zeile der Liste: Monatsüberschrift oder Streckenkachel. */
@@ -112,6 +113,9 @@ class DiscoveryAdapter(
         private val binding: ItemDiscoveryRouteBinding
     ) : RecyclerView.ViewHolder(binding.root) {
         fun bind(route: RouteDiscovery) {
+            // Tipp auf die Kachel: Bordkarte des Flugs oeffnen, der die
+            // Strecke als Erster geflogen hat (ueber entryId).
+            binding.root.setOnClickListener { onRouteClick(route) }
             binding.tvDiscoveryDate.text = dateText(route)
             bindDirectionArrows(route)
             binding.tvDiscoveryAircraft.apply {

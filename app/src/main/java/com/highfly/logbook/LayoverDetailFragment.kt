@@ -23,6 +23,22 @@ class LayoverDetailFragment : LogbookFragment() {
     private var _binding: FragmentLayoverDetailBinding? = null
     private val binding get() = _binding!!
 
+    /**
+     * Aufklappbarer Zeitstrahl unten: Titel mit Flugzahl und Aufklapp-Pfeile,
+     * wie auf der Flugstrecken-Detailseite - siehe [TimelineListController].
+     */
+    private val listController by lazy {
+        TimelineListController(
+            binding.layoverListHeader,
+            binding.tvLayoverListTitle,
+            binding.ivLayoverListToggle,
+            binding.ivLayoverListToggleEnd,
+            binding.timelineRoot,
+            binding.timelineLine,
+            binding.layoverTimeline
+        )
+    }
+
     private var code: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,6 +62,9 @@ class LayoverDetailFragment : LogbookFragment() {
 
         // Platz unter der schwebenden Navigationsleiste.
         binding.detailScroll.addBottomNavPadding()
+
+        // Kopfzeile des Zeitstrahls: antippen klappt die Liste auf und zu.
+        listController.setupToggle(requireContext())
 
         code = requireArguments().getString(ARG_AIRPORT_CODE)?.trim()?.uppercase() ?: ""
 
@@ -211,103 +230,73 @@ class LayoverDetailFragment : LogbookFragment() {
         LayoverTimeScale.trimmedDecimal(value, Locale.getDefault())
 
     /**
-     * Zeitstrahl: alle Layover des Zeitraums an diesem Flughafen, der jüngste
-     * oben und der am längsten her zurückliegende unten. Neben dem Datum steht
-     * die Flugroute, mittig daneben der Punkt mit der Layoverlänge des
-     * Eintrags in Stunden, rechts davon der Reisebuddy, falls beim Eintrag
-     * einer hinterlegt ist, und ganz rechts der Kommentar des Eintrags, falls
-     * vorhanden. Antippen einer Zeile öffnet den Eintrag auf der Seite
-     * "Flug bearbeiten".
+     * Aufklappbarer Zeitstrahl mit allen Layovern des Zeitraums an diesem
+     * Flughafen, der jüngste oben, wie auf der Flugstrecken-Detailseite
+     * (Titel mit Flugzahl, Aufklapp-Pfeile, startet zugeklappt).
      */
     private fun renderTimeline() {
-        binding.layoverTimeline.removeAllViews()
-        binding.timelineRoot.visibility = View.GONE
-        binding.tvEmpty.visibility = View.GONE
         val entries = ChartData.layoverHistoryNewestFirst(
             DashboardStats.dashboardEntries(requireContext()),
             code
         )
-        if (entries.isEmpty()) {
-            binding.tvEmpty.visibility = View.VISIBLE
-            return
-        }
-        binding.timelineRoot.visibility = View.VISIBLE
-        entries.forEachIndexed { index, entry ->
-            val row = ItemLayoverTimelineBinding.inflate(
-                layoutInflater, binding.layoverTimeline, false
-            )
-            row.root.setOnClickListener { openEditEntry(entry) }
-            row.tvDate.text = entry.date.format(DATE_LABEL_FORMAT)
-            // Im Punkt steht die Layoverlänge aus "Neuer Flug", also genau die
-            // Zeit, die auch die Leiste weiter oben zusammenzählt. Die Flugzeit
-            // des Eintrags gehört nicht hierher - sie wäre eine andere Größe.
-            // Der Punkt selbst trägt die Farbe der Reiseart des Eintrags.
-            row.timelineDot.text =
-                entry.layoverHours?.let { hours -> "$hours h" }.orEmpty()
-            // Die Dauer im Punkt steht immer in Weiss, auch auf hellem Grund
-            // (z. B. Deadhead).
-            row.bindTimelineDotFlightType(
-                requireContext(), entry.flightType, textColor = android.graphics.Color.WHITE
-            )
-            row.tvRoute.text = getString(
-                R.string.import_review_summary_route,
-                entry.fromAirport.uppercase(),
-                entry.toAirport.uppercase()
-            )
-            val number = listOfNotNull(entry.airline, entry.flightNumber)
-                .joinToString(" ")
-            if (number.isNotBlank()) {
-                row.tvMeta.visibility = View.VISIBLE
-                row.tvMeta.text = number
-            }
-            val buddy = entry.travelBuddy?.takeIf { it.isNotBlank() }
-            if (buddy != null) {
-                row.ivBuddy.visibility = View.VISIBLE
-                row.tvBuddy.visibility = View.VISIBLE
-                row.tvBuddy.text = buddy
-            }
-            // Kommentar des Eintrags rechts in der Zeile, rechts neben dem
-            // Reisebuddy, falls einer eingetragen ist
-            row.bindTimelineComment(entry.comment)
-            if (index == entries.lastIndex) {
-                (row.root.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin = 0
-            }
-            binding.layoverTimeline.addView(row.root)
-        }
-        binding.timelineRoot.post {
-            if (_binding != null) alignTimelineLine()
-        }
-    }
-
-    /**
-     * Eintrag des Zeitstrahls bearbeiten: dieselbe Seite "Flug bearbeiten"
-     * wie aus der Eintragliste, mit der Kennung des Eintrags als Argument.
-     */
-    private fun openEditEntry(entry: LogbookEntry) {
-        findNavController().navigate(
-            R.id.action_layover_detail_to_add_entry,
-            bundleOf("entryId" to (entry.id ?: -1L))
+        // Neuestes Layover als eigene Zeile über der aufklappbaren Liste,
+        // ältestes Layover darunter - wie auf der Flugstrecken-Detailseite.
+        binding.tvEmpty.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
+        listController.showWithExtremes(
+            requireContext(),
+            R.plurals.timeline_further_flights,
+            layoutInflater,
+            entries,
+            binding.layoverLastContainer,
+            binding.layoverFirstContainer,
+            bindRow = { row, entry -> bindTimelineRow(row, entry) },
+            onEntryClick = { entry -> openBoardingPass(entry) }
         )
     }
 
     /**
-     * Die senkrechte Linie des Zeitstrahls verbindet nur die Punkte: Sie
-     * beginnt auf halber Höhe der obersten Zeile und endet auf halber Höhe der
-     * untersten. Von selbst spannte sie sich über die ganze Liste und stünde an
-     * beiden Enden ein Stück ins Leere. Die Zeilenhöhen kennt man erst nach
-     * dem Layout.
+     * Eine Zeitstrahl-Zeile binden: Neben dem Datum steht die Flugroute, im
+     * Punkt der Reiseart steht die Layoverlänge des Eintrags in Stunden (die
+     * Dauer steht immer in Weiss, auch auf hellem Grund), daneben Flugnummer,
+     * rechts davon der Reisebuddy und der Kommentar, falls vorhanden.
      */
-    private fun alignTimelineLine() {
-        val rows = binding.layoverTimeline
-        val first = rows.getChildAt(0) ?: return
-        val last = rows.getChildAt(rows.childCount - 1)
-        val start = first.height / 2
-        val end = rows.height - last.height / 2
-        val params = binding.timelineLine.layoutParams as? ViewGroup.MarginLayoutParams
-            ?: return
-        params.height = (end - start).coerceAtLeast(0)
-        params.topMargin = start
-        binding.timelineLine.layoutParams = params
+    private fun bindTimelineRow(row: ItemLayoverTimelineBinding, entry: LogbookEntry) {
+        row.tvDate.text = entry.date.format(DATE_LABEL_FORMAT)
+        // Im Punkt steht die Layoverlänge aus "Neuer Flug", also genau die
+        // Zeit, die auch die Leiste weiter oben zusammenzählt. Die Flugzeit
+        // des Eintrags gehört nicht hierher - sie wäre eine andere Größe.
+        // Der Punkt selbst trägt die Farbe der Reiseart des Eintrags.
+        row.timelineDot.text =
+            entry.layoverHours?.let { hours -> "$hours h" }.orEmpty()
+        // Die Dauer im Punkt steht immer in Weiss, auch auf hellem Grund
+        // (z. B. Deadhead).
+        row.bindTimelineDotFlightType(
+            requireContext(), entry.flightType, textColor = android.graphics.Color.WHITE
+        )
+        row.bindTimelineRoute(
+            entry.fromAirport.uppercase(),
+            entry.toAirport.uppercase()
+        )
+        val number = listOfNotNull(entry.airline, entry.flightNumber)
+            .joinToString(" ")
+        row.tvMeta.visibility = if (number.isNotBlank()) View.VISIBLE else View.GONE
+        if (number.isNotBlank()) row.tvMeta.text = number
+        val buddy = entry.travelBuddy?.takeIf { it.isNotBlank() }
+        row.ivBuddy.visibility = if (buddy != null) View.VISIBLE else View.GONE
+        row.tvBuddy.visibility = if (buddy != null) View.VISIBLE else View.GONE
+        if (buddy != null) row.tvBuddy.text = buddy
+        row.bindTimelineComment(entry.comment)
+    }
+
+    /**
+     * Tipp auf eine Zeile des Zeitstrahls: Bordkarte des Flugs öffnen, mit
+     * der Kennung des Eintrags als Argument.
+     */
+    private fun openBoardingPass(entry: LogbookEntry) {
+        findNavController().navigate(
+            R.id.action_layover_detail_to_boarding_pass,
+            bundleOf("entryId" to (entry.id ?: -1L))
+        )
     }
 
     /**

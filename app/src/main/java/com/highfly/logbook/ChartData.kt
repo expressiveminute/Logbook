@@ -40,6 +40,14 @@ object ChartData {
      */
     enum class FlightRouteSort { ANZAHL, ENTFERNUNG, DAUER }
 
+    /**
+     * Womit die Balken der Kachel "Flughäfen" gemessen und sortiert werden.
+     * [ANZAHL] zaehlt Starts und Landungen je Flughafen, [VERBINDUNGEN] die
+     * Zahl der unterschiedlichen Ziele, die von dem Flughafen aus geflogen
+     * wurden.
+     */
+    enum class AirportSort { ANZAHL, VERBINDUNGEN }
+
     private data class TravelType(val resId: Int, val canonical: String, val aliases: List<String>)
 
     private data class ClassType(val resId: Int, val canonical: String, val aliases: List<String>)
@@ -334,13 +342,46 @@ object ChartData {
     }
 
     fun airportBars(context: Context): List<Bar> =
-        DashboardStats.dashboardEntries(context)
+        airportBars(DashboardStats.dashboardEntries(context), AirportSort.ANZAHL)
+
+    /**
+     * Balken der Kachel "Flughäfen": jeder angeflogene Flughafen ein Balken.
+     * Nach [AirportSort.ANZAHL] mit der Zahl seiner Starts und Landungen,
+     * nach [AirportSort.VERBINDUNGEN] mit der Zahl der unterschiedlichen
+     * Ziele, die von ihm aus geflogen wurden (nur Abflüge zählen; ein nur
+     * angeflogener Flughafen hat 0 Verbindungen). Sortiert absteigend nach
+     * dem Wert, bei Gleichstand nach dem Code.
+     */
+    fun airportBars(
+        context: Context,
+        sort: AirportSort
+    ): List<Bar> = airportBars(DashboardStats.dashboardEntries(context), sort)
+
+    fun airportBars(entries: List<LogbookEntry>, sort: AirportSort): List<Bar> {
+        val airports = entries
             .flatMap { listOf(it.fromAirport, it.toAirport) }
             .filter { it.isNotBlank() }
-            .groupingBy { it }
-            .eachCount()
-            .map { (label, count) -> Bar(label, count) }
+            .toSet()
+        val values: Map<String, Int> = when (sort) {
+            AirportSort.ANZAHL -> entries
+                .flatMap { listOf(it.fromAirport, it.toAirport) }
+                .filter { it.isNotBlank() }
+                .groupingBy { it }
+                .eachCount()
+            AirportSort.VERBINDUNGEN -> {
+                val connections = HashMap<String, MutableSet<String>>()
+                for (entry in entries) {
+                    val from = entry.fromAirport.trim()
+                    val to = entry.toAirport.trim()
+                    if (from.isEmpty() || to.isEmpty()) continue
+                    connections.getOrPut(from) { HashSet() }.add(to)
+                }
+                airports.associateWith { connections[it]?.size ?: 0 }
+            }
+        }
+        return airports.map { Bar(it, values[it] ?: 0) }
             .sortedWith(compareByDescending<Bar> { it.count }.thenBy { it.label })
+    }
 
     fun aircraftBars(context: Context, sort: HangarSort = HangarSort.ANZAHL): List<Bar> =
         hangarBars(context, sort) { it.aircraftType }

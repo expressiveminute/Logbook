@@ -1,0 +1,37 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Satellit: diagonal gedrehter Körper, segmentierte Solarpanele links/rechts, Antenne mit Schüssel unten. -->
+    <group
+        android:rotation="-45"
+        android:pivotX="12"
+        android:pivotY="12">
+        <!-- linkes Panel (3 Segmente) -->
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M1.6,10.5h1.2v3H1.6z M2.95,10.5h1.2v3h-1.2z M4.3,10.5h1.2v3H4.3z" />
+        <!-- rechtes Panel (3 Segmente) -->
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M18.5,10.5h1.2v3h-1.2z M19.85,10.5h1.2v3h-1.2z M21.2,10.5h1.2v3h-1.2z" />
+        <!-- Verbinder zu den Panelen -->
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M5.5,11.3h2.7v1.4H5.5z M15.8,11.3h2.7v1.4h-2.7z" />
+        <!-- Körper mit ausgestanztem Fenster -->
+        <path
+            android:fillColor="#FF000000"
+            android:fillType="evenOdd"
+            android:pathData="M9.4,8.2h5.2a1.2,1.2 0 0 1 1.2,1.2v5.2a1.2,1.2 0 0 1 -1.2,1.2H9.4a1.2,1.2 0 0 1 -1.2,-1.2V9.4A1.2,1.2 0 0 1 9.4,8.2z M12,10.4a1.6,1.6 0 1 0 0,3.2a1.6,1.6 0 1 0 0,-3.2z" />
+        <!-- Antennenstiel -->
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M11.6,15.8h0.8v2.5h-0.8z" />
+        <!-- Schüssel -->
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M10.2,20.9C10.2,18.7 11,17.8 12,17.8C13,17.8 13.8,18.7 13.8,20.9Z" />
+    </group>
+</vector>

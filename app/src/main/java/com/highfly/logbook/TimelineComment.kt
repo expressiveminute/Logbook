@@ -2,9 +2,70 @@ package com.highfly.logbook
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.TextPaint
+import android.text.style.ForegroundColorSpan
+import android.text.style.MetricAffectingSpan
 import android.view.View
 import androidx.core.content.ContextCompat
 import com.highfly.logbook.databinding.ItemLayoverTimelineBinding
+
+/**
+ * Setzt die Flugroute einer Zeitstrahl-Zeile (item_layover_timeline) als
+ * "FRA → JFK". Nur das Ziel, das nicht die Homebase ist, wird in der
+ * Akzentfarbe des aktiven Schemas ([AirlineSchemes.accentColor]) gesetzt;
+ * die Homebase und der Pfeil in der Mitte sind immer weiss.
+ */
+fun ItemLayoverTimelineBinding.bindTimelineRoute(from: String, to: String) {
+    val context = tvRoute.context
+    val homebase = Homebase.current?.uppercase()
+    val accent = AirlineSchemes.accentColor(context)
+    val text = SpannableString(
+        context.getString(R.string.import_review_summary_route, from, to)
+    )
+    val sepStart = from.length
+    val sepEnd = text.length - to.length
+    text.setSpan(
+        ForegroundColorSpan(if (from.uppercase() == homebase) Color.WHITE else accent),
+        0, sepStart, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+    )
+    text.setSpan(
+        ForegroundColorSpan(Color.WHITE),
+        sepStart, sepEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+    )
+    text.setSpan(
+        ForegroundColorSpan(if (to.uppercase() == homebase) Color.WHITE else accent),
+        sepEnd, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+    )
+    // Der Pfeil in der Mitte soll mittig in der Zeile stehen; im Font sitzt
+    // er leicht zu tief, deshalb wird der Trenner (Pfeil samt Leerzeichen)
+    // ein Stück angehoben.
+    text.setSpan(
+        BaselineShiftSpan(-tvRoute.textSize * ARROW_LIFT_FACTOR),
+        sepStart, sepEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+    )
+    tvRoute.text = text
+}
+
+/** Hebt den Pfeil in der Flugstrecken-Zeile um diesen Anteil der Schriftgröße an. */
+private const val ARROW_LIFT_FACTOR = 0.12f
+
+/**
+ * Verschiebt einen Textbereich um [shiftPx] vertikal (negativ hebt an), ohne
+ * die Glyphen zu skalieren - für den Pfeil "→" in der Flugstrecken-Zeile.
+ */
+private class BaselineShiftSpan(private val shiftPx: Float) : MetricAffectingSpan() {
+    override fun updateDrawState(tp: TextPaint) {
+        tp.baselineShift += shiftPx.toInt()
+    }
+
+    override fun updateMeasureState(tp: TextPaint) {
+        tp.baselineShift += shiftPx.toInt()
+    }
+}
+
 
 /**
  * Bindet den Kommentar einer Zeitstrahl-Zeile (item_layover_timeline) in der

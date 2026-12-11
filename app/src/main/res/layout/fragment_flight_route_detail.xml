@@ -339,8 +339,8 @@
                 android:layout_marginTop="4dp"
                 android:orientation="vertical" />
 
-            <!-- Letzter Flug auf dieser Strecke (Datum). Zeile aus
-                 item_route_stat, nur von der Flugstrecken-Detailseite gefüllt. -->
+            <!-- Neuester Flug als eigene Zeitstrahl-Zeile über der
+                 aufklappbaren Liste (Flugstrecke, Reisebuddy, Hangar). -->
             <LinearLayout
                 android:id="@+id/route_last_container"
                 android:layout_width="match_parent"
@@ -376,13 +376,11 @@
                 tools:visibility="visible" />
 
             <!-- Kopfzeile der Flugliste: Aufklapp-Pfeile links UND rechts,
-                 Titel mittig (beide Pfeile gleich breit, daher exakt
-                 zentriert). Nur die Flugstrecken-Detailseite macht die Zeile
-                 antippar und klappt darüber die Liste auf und zu
-                 (iv_flight_list_toggle/iv_flight_list_toggle_end, startet
-                 zugeklappt); die übrigen Nutzer dieses Layouts
-                 (Flugzeug-Detailseite, Reisebuddy) zeigen Titel und Liste
-                 unverändert direkt an. -->
+                 Titel mittig mit Flugzahl (beide Pfeile gleich breit, daher
+                 exakt zentriert). Alle Nutzer dieses Layouts (Flugstrecken-,
+                 Flugzeug-Detailseite, Reisebuddy) machen die Zeile über den
+                 TimelineListController antippar und klappen darüber die Liste
+                 auf und zu (startet zugeklappt). -->
             <LinearLayout
                 android:id="@+id/flight_list_header"
                 android:layout_width="match_parent"
@@ -439,7 +437,7 @@
                     android:layout_width="2dp"
                     android:layout_height="match_parent"
                     android:layout_marginStart="25dp"
-                    android:background="?attr/colorPrimaryContainer" />
+                    android:background="@android:color/white" />
 
                 <LinearLayout
                     android:id="@+id/flight_list"
@@ -448,9 +446,8 @@
                     android:orientation="vertical" />
             </FrameLayout>
 
-            <!-- Erster Flug auf dieser Strecke (Datum), ganz unten auf der
-                 Seite. Zeile aus item_route_stat, nur von der Flugstrecken-
-                 Detailseite gefüllt. -->
+            <!-- Ältester Flug als eigene Zeitstrahl-Zeile ganz unten auf der
+                 Seite (Flugstrecke, Reisebuddy, Hangar). -->
             <LinearLayout
                 android:id="@+id/route_first_container"
                 android:layout_width="match_parent"

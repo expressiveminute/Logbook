@@ -47,6 +47,23 @@ class TravelBuddyDetailFragment : LogbookFragment() {
     private var _binding: FragmentFlightRouteDetailBinding? = null
     private val binding get() = _binding!!
 
+    /**
+     * Aufklappbare Liste der gemeinsamen Flüge unten: Titel mit Flugzahl und
+     * Aufklapp-Pfeile, wie auf der Flugstrecken-Detailseite - siehe
+     * [TimelineListController].
+     */
+    private val listController by lazy {
+        TimelineListController(
+            binding.flightListHeader,
+            binding.tvFlightListTitle,
+            binding.ivFlightListToggle,
+            binding.ivFlightListToggleEnd,
+            binding.flightListRoot,
+            binding.flightListLine,
+            binding.flightList
+        )
+    }
+
     /** Name des Buddys, so wie er in der Liste steht. */
     private var buddyName: String = ""
 
@@ -87,6 +104,9 @@ class TravelBuddyDetailFragment : LogbookFragment() {
         // Platz unter der schwebenden Navigationsleiste.
         binding.scrollView.addBottomNavPadding()
 
+        // Kopfzeile der Flugliste: antippen klappt die Liste auf und zu.
+        listController.setupToggle(requireContext())
+
         buddyName = requireArguments().getString(ARG_NAME).orEmpty()
 
         binding.btnBack.setOnClickListener {
@@ -125,8 +145,9 @@ class TravelBuddyDetailFragment : LogbookFragment() {
             binding.routeStatsContainer.visibility = View.GONE
             binding.buddyExtremes.visibility = View.GONE
             binding.buddySummary.visibility = View.GONE
-            binding.tvFlightListTitle.visibility = View.GONE
-            binding.flightListRoot.visibility = View.GONE
+            listController.hide()
+            binding.routeLastContainer.visibility = View.GONE
+            binding.routeFirstContainer.visibility = View.GONE
             binding.tvEmpty.visibility = View.VISIBLE
             return
         }
@@ -265,18 +286,8 @@ class TravelBuddyDetailFragment : LogbookFragment() {
             binding.buddySummary.visibility = View.GONE
         }
 
-        // Timeline mit allen gemeinsamen Flügen
+        // Timeline mit allen gemeinsamen Flügen (aufklappbar, jüngster oben)
         renderTimeline(allEntries)
-
-        if (first == null) {
-            binding.tvFlightListTitle.visibility = View.GONE
-            binding.flightListRoot.visibility = View.GONE
-            binding.tvEmpty.visibility = View.VISIBLE
-        } else {
-            binding.tvFlightListTitle.visibility = View.VISIBLE
-            binding.flightListRoot.visibility = View.VISIBLE
-            binding.tvEmpty.visibility = View.GONE
-        }
     }
 
     /**
@@ -825,75 +836,71 @@ class TravelBuddyDetailFragment : LogbookFragment() {
     }
 
     /**
-     * Zeitstrahl mit allen gemeinsamen Flügen, ähnlich wie bei Layover.
-     * Der jüngste Flug steht oben. Rechts in der Zeile steht der Kommentar
-     * des Flugs, falls einer eingetragen ist - dort, wo sonst der Reisebuddy
-     * stünde, der auf dieser Seite ja schon der Titel ist.
+     * Aufklappbarer Zeitstrahl mit allen gemeinsamen Flügen, wie auf der
+     * Flugstrecken-Detailseite (Titel mit Flugzahl, Aufklapp-Pfeile, startet
+     * zugeklappt); der jüngste Flug steht oben.
      */
     private fun renderTimeline(entries: List<LogbookEntry>) {
-        binding.flightList.removeAllViews()
-        if (entries.isEmpty()) return
-
-        // Sortieren: jüngste zuerst (absteigend nach Datum)
-        val sortedEntries = entries.sortedByDescending { it.date }
-
-        sortedEntries.forEachIndexed { index, entry ->
-            val row = ItemLayoverTimelineBinding.inflate(
-                layoutInflater, binding.flightList, false
-            )
-            row.root.setOnClickListener {
-                findNavController().navigate(
-                    R.id.action_buddy_detail_to_add_entry,
-                    bundleOf("entryId" to (entry.id ?: -1L))
-                )
-            }
-            row.tvDate.text = DateTimeFormatter.ofPattern("dd.MM.yyyy").format(entry.date)
-            // Der Punkt trägt die Farbe der Reiseart des Flugs, innen steht
-            // keine Flugdauer - die wäre hier eine andere Größe als beim
-            // Layover-Zeitstrahl.
-            row.bindTimelineDotFlightType(requireContext(), entry.flightType)
-            row.tvRoute.text = getString(
-                R.string.import_review_summary_route,
-                entry.fromAirport.uppercase(),
-                entry.toAirport.uppercase()
-            )
-            val number = listOfNotNull(entry.airline, entry.flightNumber)
-                .joinToString(" ")
-            if (number.isNotBlank()) {
-                row.tvMeta.visibility = View.VISIBLE
-                row.tvMeta.text = number
-            }
-            // Reisebuddy nicht anzeigen, da wir bereits auf der Reisebuddy-Seite sind
-            row.ivBuddy.visibility = View.GONE
-            row.tvBuddy.visibility = View.GONE
-            // Kommentar des Flugs rechts in der Zeile, falls vorhanden
-            row.bindTimelineComment(entry.comment)
-
-            if (index == sortedEntries.lastIndex) {
-                (row.root.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin = 0
-            }
-            binding.flightList.addView(row.root)
+        // Sortieren: jüngste zuerst (absteigend nach Datum, innerhalb eines
+        // Tages nach der Kennung, damit die Reihenfolge fest bleibt)
+        val sortedEntries = entries.sortedWith(
+            compareByDescending<LogbookEntry> { it.date }
+                .thenByDescending { it.id ?: -1L }
+        )
+        if (sortedEntries.isEmpty()) {
+            listController.hide()
+            binding.routeLastContainer.visibility = View.GONE
+            binding.routeFirstContainer.visibility = View.GONE
+            binding.tvEmpty.visibility = View.VISIBLE
+            return
         }
-
-        binding.flightListRoot.post {
-            if (_binding != null) alignTimelineLine()
-        }
+        binding.tvEmpty.visibility = View.GONE
+        // Neuester gemeinsamer Flug als eigene Zeile über der aufklappbaren
+        // Liste, ältester darunter - wie auf der Flugstrecken-Detailseite.
+        listController.showWithExtremes(
+            requireContext(),
+            R.plurals.timeline_further_flights,
+            layoutInflater,
+            sortedEntries,
+            binding.routeLastContainer,
+            binding.routeFirstContainer,
+            bindRow = { row, entry -> bindTimelineRow(row, entry) },
+            onEntryClick = { entry -> openBoardingPass(entry) }
+        )
     }
 
     /**
-     * Die senkrechte Linie des Zeitstrahls verbindet nur die Punkte.
+     * Eine Zeitstrahl-Zeile binden. Rechts in der Zeile steht der Kommentar
+     * des Flugs, falls einer eingetragen ist - dort, wo sonst der Reisebuddy
+     * stünde, der auf dieser Seite ja schon der Titel ist.
      */
-    private fun alignTimelineLine() {
-        val rows = binding.flightList
-        val first = rows.getChildAt(0) ?: return
-        val last = rows.getChildAt(rows.childCount - 1)
-        val start = first.height / 2
-        val end = rows.height - last.height / 2
-        val params = binding.flightListLine.layoutParams as? ViewGroup.MarginLayoutParams
-            ?: return
-        params.height = (end - start).coerceAtLeast(0)
-        params.topMargin = start
-        binding.flightListLine.layoutParams = params
+    private fun bindTimelineRow(row: ItemLayoverTimelineBinding, entry: LogbookEntry) {
+        row.tvDate.text = DateTimeFormatter.ofPattern("dd.MM.yyyy").format(entry.date)
+        // Der Punkt trägt die Farbe der Reiseart des Flugs, innen steht
+        // keine Flugdauer - die wäre hier eine andere Größe als beim
+        // Layover-Zeitstrahl.
+        row.bindTimelineDotFlightType(requireContext(), entry.flightType)
+        row.bindTimelineRoute(
+            entry.fromAirport.uppercase(),
+            entry.toAirport.uppercase()
+        )
+        val number = listOfNotNull(entry.airline, entry.flightNumber)
+            .joinToString(" ")
+        row.tvMeta.visibility = if (number.isNotBlank()) View.VISIBLE else View.GONE
+        if (number.isNotBlank()) row.tvMeta.text = number
+        // Reisebuddy nicht anzeigen, da wir bereits auf der Reisebuddy-Seite sind
+        row.ivBuddy.visibility = View.GONE
+        row.tvBuddy.visibility = View.GONE
+        // Kommentar des Flugs rechts in der Zeile, falls vorhanden
+        row.bindTimelineComment(entry.comment)
+    }
+
+    /** Tipp auf eine Zeile des Zeitstrahls: Bordkarte des Flugs öffnen. */
+    private fun openBoardingPass(entry: LogbookEntry) {
+        findNavController().navigate(
+            R.id.action_buddy_detail_to_boarding_pass,
+            bundleOf("entryId" to (entry.id ?: -1L))
+        )
     }
 
     private fun routeOf(entry: LogbookEntry): String =

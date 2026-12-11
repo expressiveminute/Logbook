@@ -946,7 +946,7 @@ class GlobeView @JvmOverloads constructor(
         // Badges).
         val suppressRoutes = layoverPlan != null && !layoverStatic
         if (!suppressRoutes && !b.routePath.isEmpty) {
-            routePaint.strokeWidth = 1.1f * density
+            routePaint.strokeWidth = 1.6f * density
             canvas.drawPath(b.routePath, routePaint)
         }
         drawLayover(canvas, b)

@@ -15,7 +15,8 @@ class DiscoveryRoutesTest {
         to: String = "DEN",
         aircraftType: String? = null,
         registration: String? = null,
-        airline: String? = null
+        airline: String? = null,
+        layover: Boolean = false
     ) = LogbookEntry(
         id = id,
         date = date,
@@ -23,7 +24,8 @@ class DiscoveryRoutesTest {
         toAirport = to,
         aircraftType = aircraftType,
         registration = registration,
-        airline = airline
+        airline = airline,
+        layover = layover
     )
 
     @Test
@@ -73,10 +75,9 @@ class DiscoveryRoutesTest {
             entry(LocalDate.of(2026, 4, 4), id = 7, from = "FRA", to = "JFK"),
             entry(LocalDate.of(2026, 4, 4), id = 2, from = "MUC", to = "DEN")
         )
-        assertEquals(
-            RouteDiscovery("MUC", "DEN", LocalDate.of(2026, 4, 4)),
-            DiscoveryRoutes.firstFlown(entries).first { it.to == "DEN" }
-        )
+        val discovery = DiscoveryRoutes.firstFlown(entries).first { it.to == "DEN" }
+        assertEquals(RouteDiscovery("MUC", "DEN", LocalDate.of(2026, 4, 4), entryId = 2), discovery)
+        assertEquals(2L, discovery.entryId)
     }
 
     @Test
@@ -231,7 +232,10 @@ class DiscoveryRoutesTest {
             )
         )
         assertEquals(
-            RouteDiscovery("MUC", "DEN", LocalDate.of(2025, 2, 2), "A320", "D-ABXA"),
+            RouteDiscovery(
+                "MUC", "DEN", LocalDate.of(2025, 2, 2),
+                aircraftType = "A320", registration = "D-ABXA"
+            ),
             DiscoveryRoutes.firstFlown(entries).single()
         )
     }
@@ -295,5 +299,49 @@ class DiscoveryRoutesTest {
             entry(LocalDate.of(2026, 3, 12), id = 2, from = "DEN", to = "MUC")
         )
         assertTrue(DiscoveryRoutes.firstFlown(entries).single().isSameDayRoundTrip)
+    }
+
+    @Test
+    fun firstLayover_keepsEarliestLayoverPerDestination() {
+        val entries = listOf(
+            entry(LocalDate.of(2026, 3, 12), from = "FRA", to = "DXB", layover = true),
+            entry(LocalDate.of(2025, 7, 2), from = "MUC", to = "DXB", layover = true),
+            // Kein Layover-Flag: zaehlt nicht als Layover-Ziel.
+            entry(LocalDate.of(2024, 1, 1), from = "MUC", to = "SIN")
+        )
+        val discoveries = DiscoveryRoutes.firstLayover(entries)
+        assertEquals(1, discoveries.size)
+        assertEquals(
+            RouteDiscovery("MUC", "DXB", LocalDate.of(2025, 7, 2)),
+            discoveries.single()
+        )
+    }
+
+    @Test
+    fun firstLayover_ignoresEntriesWithoutLayoverFlagAndBlankCodes() {
+        val entries = listOf(
+            entry(LocalDate.of(2026, 1, 5), from = "MUC", to = "DXB"),
+            entry(LocalDate.of(2026, 1, 6), from = " ", to = "SIN", layover = true),
+            entry(LocalDate.of(2026, 1, 7), from = "MUC", to = " sin ", layover = true)
+        )
+        val discoveries = DiscoveryRoutes.firstLayover(entries)
+        assertEquals(1, discoveries.size)
+        assertEquals("SIN", discoveries.single().to)
+    }
+
+    @Test
+    fun firstLayoverInYear_filtersByFirstDiscoveryYear() {
+        val entries = listOf(
+            entry(LocalDate.of(2025, 6, 1), from = "FRA", to = "DXB", layover = true),
+            entry(LocalDate.of(2026, 2, 1), from = "MUC", to = "SIN", layover = true),
+            entry(LocalDate.of(2026, 5, 1), from = "MUC", to = "DXB", layover = true)
+        )
+        // DXB wurde schon 2025 als Layover angeflogen, 2026 zählt es nicht mehr.
+        val in2026 = DiscoveryRoutes.firstLayoverInYear(entries, 2026)
+        assertEquals(1, in2026.size)
+        assertEquals("SIN", in2026.single().to)
+        // 2025 nur DXB.
+        assertEquals(1, DiscoveryRoutes.firstLayoverInYear(entries, 2025).size)
+        assertEquals("DXB", DiscoveryRoutes.firstLayoverInYear(entries, 2025).single().to)
     }
 }

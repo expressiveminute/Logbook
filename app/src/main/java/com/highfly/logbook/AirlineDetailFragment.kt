@@ -20,6 +20,7 @@ import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.color.MaterialColors
 import com.highfly.logbook.databinding.FragmentAirlineDetailBinding
 import com.highfly.logbook.databinding.ItemAirportFactBinding
+import com.highfly.logbook.databinding.ItemLayoverTimelineBinding
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
@@ -40,7 +41,10 @@ import kotlin.math.roundToInt
  * darunter die Karte wie bei
  * Reisebuddy mit allen Strecken, die mit der Airline geflogen wurden, und unter
  * der Karte die Kenndaten aus dem eigenen Logbuch (die Zeilen aus
- * item_airport_fact.xml). Ganz unten steht der Quellennachweis der Stammdaten.
+ * item_airport_fact.xml) und darunter eine aufklappbare Liste aller Flüge
+ * mit der Airline im Zeitstrahl-Format der übrigen Detailseiten; ein Tipp
+ * auf eine Zeile öffnet die Bordkarte des Flugs. Ganz unten steht der
+ * Quellennachweis der Stammdaten.
  * Ein Tipp auf die Karte öffnet die Weltkarte mit voreingestelltem Filter auf
  * die Airline.
  */
@@ -48,6 +52,23 @@ class AirlineDetailFragment : LogbookFragment() {
 
     private var _binding: FragmentAirlineDetailBinding? = null
     private val binding get() = _binding!!
+
+    /**
+     * Aufklappbare Liste aller Flüge mit dieser Airline unten: Titel mit
+     * Flugzahl und Aufklapp-Pfeile, wie auf der Flugstrecken-Detailseite -
+     * siehe [TimelineListController].
+     */
+    private val listController by lazy {
+        TimelineListController(
+            binding.airlineListHeader,
+            binding.tvAirlineListTitle,
+            binding.ivAirlineListToggle,
+            binding.ivAirlineListToggleEnd,
+            binding.airlineListRoot,
+            binding.airlineListLine,
+            binding.airlineList
+        )
+    }
 
     /** Kanonischer Schlüssel der Airline: IATA-Code oder Rohtext, gross. */
     private var code: String = ""
@@ -80,6 +101,9 @@ class AirlineDetailFragment : LogbookFragment() {
 
         // Platz unter der schwebenden Navigationsleiste.
         binding.detailScroll.addBottomNavPadding()
+
+        // Kopfzeile der Flugliste: antippen klappt die Liste auf und zu.
+        listController.setupToggle(requireContext())
 
         code = requireArguments().getString(ARG_CODE)?.trim()?.uppercase().orEmpty()
 
@@ -164,7 +188,7 @@ class AirlineDetailFragment : LogbookFragment() {
             }
             view?.post {
                 if (generation != loadGeneration || _binding == null) return@post
-                bind(info, logo, facts, airline, routes, variants)
+                bind(info, logo, facts, airline, routes, variants, matching)
             }
         }.start()
     }
@@ -338,7 +362,8 @@ class AirlineDetailFragment : LogbookFragment() {
         facts: AirlineFacts.Facts?,
         airline: AirlineStats.Airline?,
         routes: List<Triple<AirportData.GeoLocation, AirportData.GeoLocation, Pair<String, String>>>,
-        variants: List<AirlineCatalog.Info> = emptyList()
+        variants: List<AirlineCatalog.Info> = emptyList(),
+        matching: List<LogbookEntry> = emptyList()
     ) {
         val context = requireContext()
         setupVariantSelector(variants)
@@ -388,6 +413,7 @@ class AirlineDetailFragment : LogbookFragment() {
         renderGeneralFacts(facts)
         renderMap(airline, routes)
         renderUserFacts(airline)
+        renderFlightList(matching)
 
         // Nie geflogen (über die Suche aus dem Katalog geöffnet): Hinweis statt
         // Karte und Zahlen. Die allgemeinen Stammdaten bleiben sichtbar.
@@ -547,6 +573,81 @@ class AirlineDetailFragment : LogbookFragment() {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         }
         container.addView(row.root)
+    }
+
+    /**
+     * Aufklappbare Liste aller Flüge mit dieser Airline, der jüngste oben -
+     * im selben Zeitstrahl-Format wie auf den übrigen Detailseiten
+     * (Flugstrecke, Reisebuddy, Flugnummer · Flugzeugtyp, Kommentar; Titel
+     * mit Flugzahl und Aufklapp-Pfeilen, startet zugeklappt). Ein Tipp auf
+     * eine Zeile öffnet die Bordkarte des Flugs.
+     */
+    private fun renderFlightList(entries: List<LogbookEntry>) {
+        val context = requireContext()
+        // Der jüngste Flug steht oben, wie in der Eintragsliste; innerhalb
+        // eines Tages entscheidet die Kennung, damit die Reihenfolge fest bleibt.
+        val newestFirst = entries.sortedWith(
+            compareByDescending<LogbookEntry> { it.date }
+                .thenByDescending { it.id ?: -1L }
+        )
+        if (newestFirst.isEmpty()) {
+            listController.hide()
+            binding.airlineLastContainer.visibility = View.GONE
+            binding.airlineFirstContainer.visibility = View.GONE
+            return
+        }
+        // Neuester Flug als eigene Zeile über der aufklappbaren Liste,
+        // ältester darunter - wie auf der Flugstrecken-Detailseite.
+        listController.showWithExtremes(
+            context,
+            R.plurals.timeline_further_flights,
+            layoutInflater,
+            newestFirst,
+            binding.airlineLastContainer,
+            binding.airlineFirstContainer,
+            bindRow = { row, entry -> bindFlightRow(row, entry) },
+            onEntryClick = { entry -> openBoardingPass(entry) }
+        )
+    }
+
+    /**
+     * Eine Zeile der Flugliste binden (`item_layover_timeline`, damit alle
+     * Listen gleich aussehen): Datum, Dreiletterroute, Flugnummer mit
+     * Flugzeugtyp dahinter, rechts Reisebuddy und Kommentar; der Punkt trägt
+     * die Farbe der Reiseart.
+     */
+    private fun bindFlightRow(row: ItemLayoverTimelineBinding, entry: LogbookEntry) {
+        val context = requireContext()
+        row.tvDate.text = entry.date.format(DATE_FORMAT)
+        row.bindTimelineDotFlightType(context, entry.flightType)
+        row.bindTimelineRoute(
+            entry.fromAirport.uppercase(),
+            entry.toAirport.uppercase()
+        )
+        val number = listOfNotNull(entry.airline, entry.flightNumber)
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+        val type = entry.aircraftType?.trim()?.takeIf { it.isNotEmpty() }
+        val meta = when {
+            number.isNotBlank() && type != null -> "$number \u00b7 $type"
+            number.isNotBlank() -> number
+            else -> type
+        }
+        row.tvMeta.visibility = if (meta != null) View.VISIBLE else View.GONE
+        if (meta != null) row.tvMeta.text = meta
+        val buddy = entry.travelBuddy?.takeIf { it.isNotBlank() }
+        row.ivBuddy.visibility = if (buddy != null) View.VISIBLE else View.GONE
+        row.tvBuddy.visibility = if (buddy != null) View.VISIBLE else View.GONE
+        if (buddy != null) row.tvBuddy.text = buddy
+        row.bindTimelineComment(entry.comment)
+    }
+
+    /** Tipp auf eine Zeile der Flugliste: Bordkarte des Flugs öffnen. */
+    private fun openBoardingPass(entry: LogbookEntry) {
+        findNavController().navigate(
+            R.id.action_airline_detail_to_boarding_pass,
+            bundleOf("entryId" to (entry.id ?: -1L))
+        )
     }
 
     /**

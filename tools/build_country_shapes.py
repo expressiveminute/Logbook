@@ -491,7 +491,13 @@ def main():
     parser.add_argument(
         "--out", default=os.path.join(here, "app", "src", "main", "assets", "country_shapes.bin")
     )
+    parser.add_argument(
+        "--eps-scale", type=float, default=1.0,
+        help="Multiplikator auf die DP-Toleranz (z. B. 2.0 fuer eine groebere Variante "
+             "aus 50m-Daten, ~1:80m)",
+    )
     args = parser.parse_args()
+    scale = args.eps_scale
 
     with open(args.countries, encoding="utf-8") as handle:
         countries = json.load(handle)["features"]
@@ -522,7 +528,7 @@ def main():
             continue
         raw_entries.append((iso2, props, raw_rings))
 
-    shared_keys = compute_shared_keys(raw_entries, EPS_DEFAULT)
+    shared_keys = compute_shared_keys(raw_entries, EPS_DEFAULT * scale)
     print("%d gemeinsame Grenz-Vertices in >=2 Laendern" % len(shared_keys))
 
     entries = []
@@ -538,11 +544,11 @@ def main():
         bbox = (min(lons), min(lats), max(lons), max(lats))
         diagonal = max(bbox[2] - bbox[0], bbox[3] - bbox[1])
         if iso2 == "AQ":
-            eps = EPS_ANTARCTICA
+            eps = EPS_ANTARCTICA * scale
         elif diagonal < SMALL_COUNTRY_DEG:
-            eps = min(EPS_SMALL, diagonal / 200.0)
+            eps = min(EPS_SMALL * scale, diagonal / 200.0)
         else:
-            eps = EPS_DEFAULT
+            eps = EPS_DEFAULT * scale
         # Nie groesser als ein Viertel des Landes, sonst faellt der Ring auf
         # zwei Punkte zusammen.
         eps = min(eps, diagonal / 4.0)

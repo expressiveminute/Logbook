@@ -42,6 +42,22 @@ class AircraftFlightsFragment : LogbookFragment() {
     private var _binding: FragmentFlightRouteDetailBinding? = null
     private val binding get() = _binding!!
 
+    /**
+     * Aufklappbare Flugliste unten: Titel mit Flugzahl und Aufklapp-Pfeile,
+     * wie auf der Flugstrecken-Detailseite - siehe [TimelineListController].
+     */
+    private val listController by lazy {
+        TimelineListController(
+            binding.flightListHeader,
+            binding.tvFlightListTitle,
+            binding.ivFlightListToggle,
+            binding.ivFlightListToggleEnd,
+            binding.flightListRoot,
+            binding.flightListLine,
+            binding.flightList
+        )
+    }
+
     /** Ob nach Flugzeugtyp ([MODE_TYPE]) oder Registrierung ([MODE_REG]) gefiltert wird. */
     private var mode: String = MODE_TYPE
 
@@ -70,6 +86,9 @@ class AircraftFlightsFragment : LogbookFragment() {
 
         // Platz unter der schwebenden Navigationsleiste.
         binding.scrollView.addBottomNavPadding()
+
+        // Kopfzeile der Flugliste: antippen klappt die Liste auf und zu.
+        listController.setupToggle(requireContext())
 
         mode = requireArguments().getString(ARG_MODE) ?: MODE_TYPE
         value = requireArguments().getString(ARG_VALUE).orEmpty()
@@ -469,76 +488,71 @@ class AircraftFlightsFragment : LogbookFragment() {
     }
 
     /**
-     * Liste aller Flüge dieser Registrierung bzw. dieses Typs, der jüngste oben,
-     * im Aufbau des Layover-Zeitstrahls: Datum, Dreiletterroute, Flugnummer und
-     * der Reisebuddy; im Punkt steht die Flugzeit. Ein Tipp öffnet den Eintrag
-     * zum Bearbeiten. Dieselbe Zeile wie auf der Layover-Detailseite
-     * (`item_layover_timeline`), damit beide Listen gleich aussehen.
+     * Aufklappbare Liste aller Flüge dieser Registrierung bzw. dieses Typs,
+     * der jüngste oben, wie auf der Flugstrecken-Detailseite: Titel mit
+     * Flugzahl und Aufklapp-Pfeile, startet zugeklappt.
      */
     private fun renderFlightList(entries: List<LogbookEntry>) {
         val context = requireContext()
-        binding.flightList.removeAllViews()
-        if (entries.isEmpty()) {
-            binding.tvFlightListTitle.visibility = View.GONE
-            binding.flightListRoot.visibility = View.GONE
+        // Der jüngste Flug steht oben, wie in der Eintragsliste; innerhalb
+        // eines Tages entscheidet die Kennung, damit die Reihenfolge fest bleibt.
+        val newestFirst = entries.sortedWith(
+            compareByDescending<LogbookEntry> { it.date }
+                .thenByDescending { it.id ?: -1L }
+        )
+        if (newestFirst.isEmpty()) {
+            listController.hide()
+            binding.routeLastContainer.visibility = View.GONE
+            binding.routeFirstContainer.visibility = View.GONE
             return
         }
-        binding.tvFlightListTitle.visibility = View.VISIBLE
-        binding.flightListRoot.visibility = View.VISIBLE
-        entries.forEachIndexed { index, entry ->
-            val row = ItemLayoverTimelineBinding.inflate(
-                layoutInflater, binding.flightList, false
-            )
-            row.root.setOnClickListener { openEditEntry(entry) }
-            row.tvDate.text = entry.date.format(DATE_LABEL_FORMAT)
-            row.timelineDot.text = entry.flightMinutes
-                ?.takeIf { it > 0 }
-                ?.let { dotTime(context, it) }
-                .orEmpty()
-            val from = entry.fromAirport.uppercase()
-            val to = entry.toAirport.uppercase()
-            if (from.isNotBlank() && to.isNotBlank()) {
-                row.tvRoute.text = getString(R.string.import_review_summary_route, from, to)
-            } else {
-                row.tvRoute.visibility = View.GONE
-            }
-            val number = listOfNotNull(entry.airline, entry.flightNumber)
-                .filter { it.isNotBlank() }
-                .joinToString(" ")
-            if (number.isNotBlank()) {
-                row.tvMeta.visibility = View.VISIBLE
-                row.tvMeta.text = number
-            }
-            val buddy = entry.travelBuddy?.takeIf { it.isNotBlank() }
-            if (buddy != null) {
-                row.ivBuddy.visibility = View.VISIBLE
-                row.tvBuddy.visibility = View.VISIBLE
-                row.tvBuddy.text = buddy
-            }
-            if (index == entries.lastIndex) {
-                (row.root.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin = 0
-            }
-            binding.flightList.addView(row.root)
-        }
-        binding.flightListRoot.post { if (_binding != null) alignFlightListLine() }
+        // Neuester Flug als eigene Zeile über der aufklappbaren Liste,
+        // ältester darunter - wie auf der Flugstrecken-Detailseite.
+        listController.showWithExtremes(
+            context,
+            R.plurals.timeline_further_flights,
+            layoutInflater,
+            newestFirst,
+            binding.routeLastContainer,
+            binding.routeFirstContainer,
+            bindRow = { row, entry -> bindFlightRow(row, entry) },
+            onEntryClick = { entry -> openBoardingPass(entry) }
+        )
     }
 
     /**
-     * Die senkrechte Linie des Zeitstrahls verbindet nur die Punkte: Sie beginnt
-     * auf halber Höhe der obersten Zeile und endet auf halber Höhe der
-     * untersten, wie auf der Layover-Detailseite.
+     * Eine Zeile der Flugliste binden (`item_layover_timeline`, damit alle
+     * Listen gleich aussehen): Datum, Dreiletterroute, Flugnummer, Reisebuddy
+     * und Kommentar; im Punkt steht die Flugzeit, der Punkt trägt die Farbe
+     * der Reiseart. Ein Tipp öffnet die Bordkarte des Flugs.
      */
-    private fun alignFlightListLine() {
-        val rows = binding.flightList
-        val first = rows.getChildAt(0) ?: return
-        val last = rows.getChildAt(rows.childCount - 1)
-        val start = first.height / 2
-        val end = rows.height - last.height / 2
-        val params = binding.flightListLine.layoutParams as? ViewGroup.MarginLayoutParams
-            ?: return
-        params.height = (end - start).coerceAtLeast(0)
-        params.topMargin = start
-        binding.flightListLine.layoutParams = params
+    private fun bindFlightRow(row: ItemLayoverTimelineBinding, entry: LogbookEntry) {
+        val context = requireContext()
+        row.tvDate.text = entry.date.format(DATE_LABEL_FORMAT)
+        row.timelineDot.text = entry.flightMinutes
+            ?.takeIf { it > 0 }
+            ?.let { dotTime(context, it) }
+            .orEmpty()
+        // Der Punkt trägt die Farbe der Reiseart des Flugs.
+        row.bindTimelineDotFlightType(context, entry.flightType)
+        val from = entry.fromAirport.uppercase()
+        val to = entry.toAirport.uppercase()
+        if (from.isNotBlank() && to.isNotBlank()) {
+            row.tvRoute.visibility = View.VISIBLE
+            row.bindTimelineRoute(from, to)
+        } else {
+            row.tvRoute.visibility = View.GONE
+        }
+        val number = listOfNotNull(entry.airline, entry.flightNumber)
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+        row.tvMeta.visibility = if (number.isNotBlank()) View.VISIBLE else View.GONE
+        if (number.isNotBlank()) row.tvMeta.text = number
+        val buddy = entry.travelBuddy?.takeIf { it.isNotBlank() }
+        row.ivBuddy.visibility = if (buddy != null) View.VISIBLE else View.GONE
+        row.tvBuddy.visibility = if (buddy != null) View.VISIBLE else View.GONE
+        if (buddy != null) row.tvBuddy.text = buddy
+        row.bindTimelineComment(entry.comment)
     }
 
     /**
@@ -555,10 +569,10 @@ class AircraftFlightsFragment : LogbookFragment() {
         }
     }
 
-    /** Eintrag der Liste bearbeiten: dieselbe Seite "Flug bearbeiten". */
-    private fun openEditEntry(entry: LogbookEntry) {
+    /** Tipp auf eine Zeile der Liste: Bordkarte des Flugs öffnen. */
+    private fun openBoardingPass(entry: LogbookEntry) {
         findNavController().navigate(
-            R.id.action_aircraft_flights_to_add_entry,
+            R.id.action_aircraft_flights_to_boarding_pass,
             bundleOf("entryId" to (entry.id ?: -1L))
         )
     }

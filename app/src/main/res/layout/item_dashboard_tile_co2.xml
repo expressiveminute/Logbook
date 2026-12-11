@@ -35,7 +35,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/tile_co2"
-                    android:textColor="?attr/colorPrimary"
+                    android:textColor="@android:color/white"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 

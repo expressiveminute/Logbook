@@ -21,7 +21,7 @@
             app:destination="@id/nav_tile_detail" />
         <action
             android:id="@+id/action_dashboard_to_globe"
-            app:destination="@id/nav_globe" />
+            app:destination="@id/nav_world_globe" />
         <action
             android:id="@+id/action_dashboard_to_flights_year"
             app:destination="@id/nav_flights_year" />
@@ -91,6 +91,16 @@
         <action
             android:id="@+id/action_boarding_pass_to_add_entry"
             app:destination="@id/nav_add_entry" />
+
+        <!-- Registrierung auf der Bordkarte antippen: Hangar-Seite der Registrierung. -->
+        <action
+            android:id="@+id/action_boarding_pass_to_aircraft_flights"
+            app:destination="@id/nav_aircraft_flights" />
+
+        <!-- Erfolgszeile auf der Bordkarte antippen: Achievements-Seite. -->
+        <action
+            android:id="@+id/action_boarding_pass_to_achievements"
+            app:destination="@id/nav_achievements" />
     </fragment>
 
     <!-- QR-Scanner für Bordkarten (Long-Press auf dem Dashboard-Plus): scannt
@@ -184,6 +194,9 @@
         <action
             android:id="@+id/action_country_time_detail_to_add_entry"
             app:destination="@id/nav_add_entry" />
+        <action
+            android:id="@+id/action_country_time_detail_to_boarding_pass"
+            app:destination="@id/nav_boarding_pass" />
     </fragment>
 
     <!-- Einstellungen: nicht mehr als eigener Tab in der Navigationsleiste,
@@ -298,6 +311,11 @@
         <action
             android:id="@+id/action_aircraft_flights_to_add_entry"
             app:destination="@id/nav_add_entry" />
+
+        <!-- Flug der Liste antippen: Bordkarte des Flugs. -->
+        <action
+            android:id="@+id/action_aircraft_flights_to_boarding_pass"
+            app:destination="@id/nav_boarding_pass" />
     </fragment>
 
     <fragment
@@ -314,6 +332,11 @@
         <action
             android:id="@+id/action_layover_detail_to_add_entry"
             app:destination="@id/nav_add_entry" />
+
+        <!-- Eintrag des Zeitstrahls antippen: Bordkarte des Flugs. -->
+        <action
+            android:id="@+id/action_layover_detail_to_boarding_pass"
+            app:destination="@id/nav_boarding_pass" />
     </fragment>
 
     <!-- Detailseite eines Flughafens aus der Kachel "Flughäfen": Kenndaten
@@ -348,6 +371,11 @@
         <action
             android:id="@+id/action_flight_route_detail_to_add_entry"
             app:destination="@id/nav_add_entry" />
+
+        <!-- Flug der Liste antippen: Bordkarte des Flugs. -->
+        <action
+            android:id="@+id/action_flight_route_detail_to_boarding_pass"
+            app:destination="@id/nav_boarding_pass" />
     </fragment>
 
     <fragment
@@ -401,10 +429,34 @@
             app:destination="@id/nav_world_map" />
     </fragment>
 
+    <!-- 3D-Detailkugel (WorldWindKotlin), geöffnet per Tap auf die Dashboard-Preview. -->
+    <fragment
+        android:id="@+id/nav_globe_ww"
+        android:name="com.highfly.logbook.GlobeWorldWindFragment"
+        tools:layout="@layout/fragment_globe_worldwind">
+
+        <action
+            android:id="@+id/action_globe_ww_to_world_map"
+            app:destination="@id/nav_world_map" />
+    </fragment>
+
+    <!-- Neue interaktive Weltkugel (Paket worldglobe), geöffnet per Tap auf die
+         Dashboard-Preview-Kugel: alle geloggten Flugverbindungen als
+         Großkreisbögen, Flughäfen als Dreilettercode-Badges. -->
+    <fragment
+        android:id="@+id/nav_world_globe"
+        android:name="com.highfly.logbook.worldglobe.WorldGlobeFragment"
+        tools:layout="@layout/fragment_world_globe" />
+
     <fragment
         android:id="@+id/nav_discovery"
         android:name="com.highfly.logbook.DiscoveryFragment"
-        tools:layout="@layout/fragment_discovery" />
+        tools:layout="@layout/fragment_discovery">
+
+        <action
+            android:id="@+id/action_discovery_to_boarding_pass"
+            app:destination="@id/nav_boarding_pass" />
+    </fragment>
 
     <fragment
         android:id="@+id/nav_time_detail"
@@ -457,6 +509,9 @@
         <action
             android:id="@+id/action_airline_detail_to_world_map"
             app:destination="@id/nav_world_map" />
+        <action
+            android:id="@+id/action_airline_detail_to_boarding_pass"
+            app:destination="@id/nav_boarding_pass" />
     </fragment>
 
     <fragment
@@ -476,6 +531,9 @@
         <action
             android:id="@+id/action_buddy_detail_to_add_entry"
             app:destination="@id/nav_add_entry" />
+        <action
+            android:id="@+id/action_buddy_detail_to_boarding_pass"
+            app:destination="@id/nav_boarding_pass" />
     </fragment>
 
     <!-- Seite "CO₂-Ausgleich": Karte des Abfluglands mit dem meistgenutzten

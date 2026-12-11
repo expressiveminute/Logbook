@@ -120,7 +120,7 @@
     <string name="tile_passengers">Passagiere</string>
     <string name="passengers_unit">Passagiere</string>
     <string name="passengers_avg_title">Ø pro Flug</string>
-    <string name="passengers_card_label">geschätzt</string>
+    <string name="passengers_pax_unit">PAX geschätzt pro Flug</string>
     <string name="passengers_load_factor">Auslastung %1$d %%</string>
     <string name="passengers_load_factor_percent">%1$d %%</string>
     <string name="passengers_detail_title">Passagiere</string>
@@ -157,6 +157,11 @@
     <string name="flight_route_sort_count">Anzahl</string>
     <string name="flight_route_sort_distance">Distanz</string>
     <string name="flight_route_sort_duration">Dauer</string>
+    <!-- Sortierung der Kachel "Flughäfen": "Anzahl" ordnet nach der Zahl der
+         Starts und Landungen je Flughafen, "Verbindungen" nach der Zahl der
+         unterschiedlichen Ziele, die von dem Flughafen aus geflogen wurden. -->
+    <string name="airport_sort_count">Anzahl</string>
+    <string name="airport_sort_connections">Verbindungen</string>
     <!-- Detailseite einer Flugstrecke: Abschnittstitel der Streckenkarte und
          die drei Kennzahlen (wie oft, wie lange, wie weit geflogen). -->
     <string name="flight_route_map_title">Strecke</string>
@@ -173,6 +178,10 @@
         <item quantity="other">%1$d weitere Flüge auf dieser Strecke</item>
     </plurals>
     <string name="flight_route_list_toggle_desc">Flugliste auf- oder zuklappen</string>
+    <plurals name="timeline_further_flights">
+        <item quantity="one">%1$d weiterer Flug</item>
+        <item quantity="other">%1$d weitere Flüge</item>
+    </plurals>
     <string name="continent_europe">Europa</string>
     <string name="continent_eu">EU</string>
     <string name="continent_asia">Asien</string>
@@ -345,7 +354,7 @@
     <string name="settings_section_data">Daten</string>
     <string name="settings_section_disclaimer">Disclaimer</string>
     <string name="settings_section_sources">Datenquellen &amp; Lizenzen</string>
-    <string name="sources_message">Verwendete Daten und Bilder:\n\n• GeoNames (Orte, Koordinaten) — CC BY 4.0, geonames.org\n• Natural Earth (Länder, Grenzen, Orte) — Public Domain, naturalearthdata.com\n• OurAirports (Flughäfen, Pisten) — Public Domain, ourairports.com\n• Wikidata (Airline-Stammdaten, Länderfakten) — CC0, wikidata.org\n• Englische Wikipedia (Flugzeug-Stammdaten, Flottengrößen) — CC BY-SA 4.0, wikipedia.org\n• Wikimedia Commons (Airline-Logos, Airline- und Flugzeugfotos, Bundesland-Flaggen) — je Datei Public Domain, CC0, CC BY oder GFDL; die Namensnennung steht bei jedem Bild\n• Sentinel-2 cloudless 2016 &amp; 2017 by EOX IT Services GmbH (Flughafen-Satellitenbilder, s2maps.eu) — CC BY 4.0; enthält modified Copernicus Sentinel data 2016 &amp; 2017\n• Luftbilder CO₂-Karte: HVBG Hessen (dl-de/zero-2.0) und Bayerische Vermessungsverwaltung (CC BY 4.0)\n• Schriftart „Patrick Hand“ (Handschrift auf der Bordkarte) — SIL Open Font License 1.1, fonts.google.com\n\nAlle übrigen Grafiken und Icons wurden für diese App selbst erstellt.</string>
+    <string name="sources_message">Verwendete Daten und Bilder:\n\n• GeoNames (Orte, Koordinaten) — CC BY 4.0, geonames.org\n• Natural Earth (Länder, Grenzen, Orte) — Public Domain, naturalearthdata.com\n• OurAirports (Flughäfen, Pisten) — Public Domain, ourairports.com\n• Wikidata (Airline-Stammdaten, Länderfakten) — CC0, wikidata.org\n• Englische Wikipedia (Flugzeug-Stammdaten, Flottengrößen) — CC BY-SA 4.0, wikipedia.org\n• Wikimedia Commons (Airline-Logos, Airline- und Flugzeugfotos, Bundesland-Flaggen) — je Datei Public Domain, CC0, CC BY oder GFDL; die Namensnennung steht bei jedem Bild\n• Sentinel-2 cloudless 2016 &amp; 2017 by EOX IT Services GmbH (Flughafen-Satellitenbilder, s2maps.eu) — CC BY 4.0; enthält modified Copernicus Sentinel data 2016 &amp; 2017\n• NASA Blue Marble 2002 (Satellitenbild der Weltkugel) — Public Domain, via Wikimedia Commons\n• Luftbilder CO₂-Karte: HVBG Hessen (dl-de/zero-2.0) und Bayerische Vermessungsverwaltung (CC BY 4.0)\n• Schriftart „Patrick Hand“ (Handschrift auf der Bordkarte) — SIL Open Font License 1.1, fonts.google.com\n\nAlle übrigen Grafiken und Icons wurden für diese App selbst erstellt.</string>
     <string name="disclaimer_message">Diese App ist ein privates Fanprojekt einer einzelnen Person, die gerne reist. Sie ist kein politisches Statement, keine offizielle Verlautbarung und vertritt weder eine Organisation noch eine andere Meinung als die der Person dahinter. Alle Inhalte dienen ausschließlich der persönlichen Dokumentation der eigenen Flüge.</string>
     <string name="data_export">Export</string>
     <string name="data_import">Import</string>
@@ -506,14 +515,18 @@
     <string name="boarding_pass_qr_desc">QR-Code mit den Flugdaten dieser Bordkarte</string>
     <string name="boarding_pass_edit_desc">Bordkarte bearbeiten</string>
     <string name="boarding_pass_back_desc">Zurück</string>
+    <string name="boarding_pass_registration_desc">Registrierung im Hangar öffnen</string>
+    <string name="boarding_pass_aircraft_desc">Flugzeugtyp im Hangar öffnen</string>
+    <string name="boarding_pass_achievements_desc">Zu den Erfolgen</string>
+    <string name="boarding_pass_achievement_desc">Ausgelöste Erfolge: %1$s</string>
     <string name="fab_scan_boarding_pass">Bordkarte scannen</string>
     <string name="boarding_pass_scan_title">Bordkarte scannen</string>
     <string name="boarding_pass_scan_hint">QR-Code auf der Bordkarte vor die Kamera halten</string>
     <string name="boarding_pass_scan_invalid">Kein Bordkarten-Code erkannt</string>
     <string name="boarding_pass_scan_no_camera">Kein Kamera-Zugriff – bitte in den App-Einstellungen erlauben</string>
     <plurals name="boarding_pass_layover_hours">
-        <item quantity="one">In %1$s für %2$d Stunde im Layover verbracht</item>
-        <item quantity="other">In %1$s für %2$d Stunden im Layover verbracht</item>
+        <item quantity="one">%1$d Stunde im Layover verbracht</item>
+        <item quantity="other">%1$d Stunden im Layover verbracht</item>
     </plurals>
     <string name="entry_achievement_medal_desc">Erfolg ausgelöst: %1$s</string>
     <string name="filter_title">Filter</string>
@@ -576,6 +589,8 @@
     <string name="chart_filter_all">Alle</string>
     <string name="chart_empty">Keine Daten für diesen Zeitraum.</string>
     <string name="world_map_loading">Weltkarte wird geladen…</string>
+    <string name="world_globe_night">Nacht-Schatten umschalten</string>
+    <string name="world_globe_satellite">Satellitenbild umschalten</string>
     <string name="world_map_empty">Noch keine Flüge vorhanden</string>
     <string name="world_map_stats">%1$d Flüge · %2$d Routen · %3$d Flughäfen</string>
     <string name="world_map_filter_stats">%1$s · %2$d Flüge · %3$d Routen</string>
@@ -599,9 +614,12 @@
 
     <!-- Discovery page -->
     <string name="discovery_title">Discovery</string>
-    <string name="discovery_subtitle">Zum ersten Mal geflogene Strecken</string>
     <string name="discovery_year_title">Jahr auswählen</string>
     <string name="discovery_empty">In diesem Jahr wurde keine neue Strecke entdeckt.</string>
+    <string name="discovery_empty_layover">In diesem Jahr wurde kein neues Layover-Ziel entdeckt.</string>
+    <string name="discovery_mode_title">Ansicht auswählen</string>
+    <string name="discovery_mode_routes">Routen</string>
+    <string name="discovery_mode_layover">Layover</string>
     <string name="discovery_aircraft">%1$s · %2$s</string>
     <string name="discovery_month">%1$s %2$d</string>
     <string name="discovery_map">Karte der Flugstrecke</string>
@@ -808,7 +826,7 @@
     <string name="import_review_summary_unknown">Unbekannt</string>
 
     <string name="settings_version_label">Version %1$s</string>
-    <string name="settings_version" translatable="false">0.0.53</string>
+    <string name="settings_version" translatable="false">0.0.54</string>
     <string name="settings_made_with_prefix">Made with</string>
     <string name="settings_made_with_suffix">by expressiveminute</string>
 

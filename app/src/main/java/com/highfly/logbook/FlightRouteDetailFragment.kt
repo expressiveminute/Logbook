@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
-import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -34,7 +33,7 @@ import java.time.format.DateTimeFormatter
  * "FRA-JFK" und "JFK-FRA" öffnen dieselbe Seite. Die Flugliste ist wie auf
  * der Reisebuddy-Detailseite aufgebaut, jede Zeile trägt zusätzlich rechts
  * neben dem Reiseart-Punkt einen Punkt in der Farbe der Reiseklasse; ein
- * Tipp auf eine Zeile öffnet den Eintrag zum Bearbeiten.
+ * Tipp auf eine Zeile öffnet die Bordkarte des Flugs.
  *
  * Farben: Das Sankey-Diagramm liegt in der Akzentfarbe des aktiven Schemas,
  * die Diagramme und Punkte nutzen die üblichen App-Farben (Reiseart inkl.
@@ -54,8 +53,22 @@ class FlightRouteDetailFragment : LogbookFragment(), BackPressAware {
     /** Verwirft das Ergebnis eines bereits verlassenen Ladevorgangs. */
     private var loadGeneration = 0
 
-    /** Ob die Flugliste unten aufgeklappt ist; startet zugeklappt. */
-    private var listExpanded = false
+    /**
+     * Aufklappbare Flugliste unten (zwischen letztem und erstem Flug): Titel
+     * mit Flugzahl und Aufklapp-Pfeile, wie auf allen Detailseiten mit
+     * Flugliste - siehe [TimelineListController].
+     */
+    private val listController by lazy {
+        TimelineListController(
+            binding.flightListHeader,
+            binding.tvFlightListTitle,
+            binding.ivFlightListToggle,
+            binding.ivFlightListToggleEnd,
+            binding.flightListRoot,
+            binding.flightListLine,
+            binding.flightList
+        )
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -101,19 +114,7 @@ class FlightRouteDetailFragment : LogbookFragment(), BackPressAware {
         }
 
         // Kopfzeile der Flugliste: antippen klappt die Liste auf und zu.
-        binding.flightListHeader.isClickable = true
-        binding.flightListHeader.isFocusable = true
-        val ripple = TypedValue()
-        requireContext().theme.resolveAttribute(
-            android.R.attr.selectableItemBackground, ripple, true
-        )
-        binding.flightListHeader.foreground =
-            ContextCompat.getDrawable(requireContext(), ripple.resourceId)
-        val pad = (8 * resources.displayMetrics.density).toInt()
-        binding.flightListHeader.setPadding(0, pad, 0, pad)
-        binding.flightListHeader.contentDescription =
-            getString(R.string.flight_route_list_toggle_desc)
-        binding.flightListHeader.setOnClickListener { toggleFlightList() }
+        listController.setupToggle(requireContext())
 
         // Einheitlicher Abstand zwischen allen Abschnitten der Seite (Karte,
         // Sankey, Diagramme, Kacheln, Flugzeilen, Liste): Die geteilten
@@ -164,8 +165,6 @@ class FlightRouteDetailFragment : LogbookFragment(), BackPressAware {
                 compareByDescending<LogbookEntry> { it.date }
                     .thenByDescending { it.id ?: -1L }
             )
-            val first = routeEntries.minByOrNull { it.date }
-            val last = routeEntries.maxByOrNull { it.date }
             // Distanz und Zeit der Strecke (nur echte Flüge, wie überall).
             val dist = DashboardStats.distanceDetails(appContext, routeEntries)
             val minutes = DashboardStats.flightMinutes(routeEntries)
@@ -173,7 +172,7 @@ class FlightRouteDetailFragment : LogbookFragment(), BackPressAware {
                 if (generation != loadGeneration || _binding == null) return@post
                 bind(
                     routeEntries, forward, backward, typeSlices, classSlices,
-                    newestFirst, first, last, dist, minutes, from, to, fromCode, toCode
+                    newestFirst, dist, minutes, from, to, fromCode, toCode
                 )
             }
         }.start()
@@ -186,8 +185,6 @@ class FlightRouteDetailFragment : LogbookFragment(), BackPressAware {
         typeSlices: List<ChartData.Slice>,
         classSlices: List<ChartData.Slice>,
         newestFirst: List<LogbookEntry>,
-        first: LogbookEntry?,
-        last: LogbookEntry?,
         dist: DashboardStats.DistanceDetails,
         minutes: Int,
         from: AirportData.GeoLocation?,
@@ -203,10 +200,7 @@ class FlightRouteDetailFragment : LogbookFragment(), BackPressAware {
             binding.routePiesRow.visibility = View.GONE
             binding.routeTilesRow.visibility = View.GONE
             binding.routeLastContainer.visibility = View.GONE
-            binding.tvFlightListTitle.visibility = View.GONE
-            binding.ivFlightListToggle.visibility = View.GONE
-            binding.ivFlightListToggleEnd.visibility = View.GONE
-            binding.flightListRoot.visibility = View.GONE
+            listController.hide()
             binding.routeFirstContainer.visibility = View.GONE
             binding.tvEmpty.visibility = View.VISIBLE
             return
@@ -280,26 +274,19 @@ class FlightRouteDetailFragment : LogbookFragment(), BackPressAware {
         // Freiraum): Höhe = Inhalt (wrap_content); beide Kacheln haben dieselbe
         // Struktur (Beschriftung + Wert + Mini-Kachelzeile) und damit gleiche Höhe.
 
-        // Letzter Flug über der aufklappbaren Liste und erster Flug ganz
-        // unten - als dieselben Zeitstrahl-Zeilen wie die Liste.
-        renderExtremeRow(binding.routeLastContainer, last)
-
-        // Aufklappbare Liste aller Flüge: Titel mit Flugzahl, startet
-        // zugeklappt; die Zeilen werden trotzdem gebaut, damit die Liste beim
-        // Aufklappen sofort fertig ist.
-        binding.tvFlightListTitle.visibility = View.VISIBLE
-        binding.tvFlightListTitle.text = resources.getQuantityString(
-            R.plurals.flight_route_further_flights, routeEntries.size, routeEntries.size
+        // Neuester Flug als eigene Zeile über der aufklappbaren Liste, ältester
+        // Flug als eigene Zeile darunter - als dieselben Zeitstrahl-Zeilen wie
+        // die Liste, nur nicht im Aufklapp-Menü (daher nicht doppelt).
+        listController.showWithExtremes(
+            context,
+            R.plurals.flight_route_further_flights,
+            layoutInflater,
+            newestFirst,
+            binding.routeLastContainer,
+            binding.routeFirstContainer,
+            bindRow = { row, entry -> bindTimelineRow(row, entry) },
+            onEntryClick = { entry -> openBoardingPass(entry) }
         )
-        binding.ivFlightListToggle.visibility = View.VISIBLE
-        binding.ivFlightListToggleEnd.visibility = View.VISIBLE
-        listExpanded = false
-        binding.flightListRoot.visibility = View.GONE
-        binding.ivFlightListToggle.rotation = 0f
-        binding.ivFlightListToggleEnd.rotation = 0f
-        renderTimeline(newestFirst)
-
-        renderExtremeRow(binding.routeFirstContainer, first)
     }
 
     /**
@@ -361,55 +348,6 @@ class FlightRouteDetailFragment : LogbookFragment(), BackPressAware {
         }
     }
 
-    /** Klappt die Flugliste auf oder zu und dreht beide Pfeilsymbole mit. */
-    private fun toggleFlightList() {
-        listExpanded = !listExpanded
-        binding.flightListRoot.visibility = if (listExpanded) View.VISIBLE else View.GONE
-        val rotation = if (listExpanded) 180f else 0f
-        binding.ivFlightListToggle.rotation = rotation
-        binding.ivFlightListToggleEnd.rotation = rotation
-    }
-
-    /** Letzter bzw. erster Flug als Zeitstrahl-Zeile außerhalb des Menüs. */
-    private fun renderExtremeRow(container: ViewGroup, entry: LogbookEntry?) {
-        container.removeAllViews()
-        if (entry == null) {
-            container.visibility = View.GONE
-            return
-        }
-        container.visibility = View.VISIBLE
-        val row = ItemLayoverTimelineBinding.inflate(layoutInflater, container, false)
-        row.root.setOnClickListener { openEditEntry(entry) }
-        bindTimelineRow(row, entry)
-        (row.root.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin = 0
-        container.addView(row.root)
-    }
-
-    /**
-     * Zeitstrahl mit allen Flügen der Strecke, der jüngste oben - derselbe
-     * Aufbau wie auf der Reisebuddy-Detailseite: Datum, Dreiletterroute,
-     * Flugnummer, Reisebuddy und Kommentar. Ein Tipp öffnet den Eintrag zum
-     * Bearbeiten.
-     */
-    private fun renderTimeline(entries: List<LogbookEntry>) {
-        binding.flightList.removeAllViews()
-        if (entries.isEmpty()) return
-        entries.forEachIndexed { index, entry ->
-            val row = ItemLayoverTimelineBinding.inflate(
-                layoutInflater, binding.flightList, false
-            )
-            row.root.setOnClickListener { openEditEntry(entry) }
-            bindTimelineRow(row, entry)
-            if (index == entries.lastIndex) {
-                (row.root.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin = 0
-            }
-            binding.flightList.addView(row.root)
-        }
-        binding.flightListRoot.post {
-            if (_binding != null) alignTimelineLine()
-        }
-    }
-
     /**
      * Eine Zeitstrahl-Zeile binden: Punkt in der Farbe der Reiseart (wie in
      * der Eintragsliste), daneben ein gleicher Punkt in der Farbe der
@@ -428,8 +366,7 @@ class FlightRouteDetailFragment : LogbookFragment(), BackPressAware {
         } else {
             row.timelineDotClass.visibility = View.GONE
         }
-        row.tvRoute.text = getString(
-            R.string.import_review_summary_route,
+        row.bindTimelineRoute(
             entry.fromAirport.uppercase(),
             entry.toAirport.uppercase()
         )
@@ -450,30 +387,12 @@ class FlightRouteDetailFragment : LogbookFragment(), BackPressAware {
         row.bindTimelineComment(entry.comment)
     }
 
-    /** Eintrag des Zeitstrahls bearbeiten: dieselbe Seite "Flug bearbeiten". */
-    private fun openEditEntry(entry: LogbookEntry) {
+    /** Tipp auf eine Zeile des Zeitstrahls: Bordkarte des Flugs öffnen. */
+    private fun openBoardingPass(entry: LogbookEntry) {
         findNavController().navigate(
-            R.id.action_flight_route_detail_to_add_entry,
+            R.id.action_flight_route_detail_to_boarding_pass,
             bundleOf("entryId" to (entry.id ?: -1L))
         )
-    }
-
-    /**
-     * Die senkrechte Linie des Zeitstrahls verbindet nur die Punkte: Sie
-     * beginnt auf halber Höhe der obersten Zeile und endet auf halber Höhe
-     * der untersten, wie auf der Reisebuddy-Detailseite.
-     */
-    private fun alignTimelineLine() {
-        val rows = binding.flightList
-        val first = rows.getChildAt(0) ?: return
-        val last = rows.getChildAt(rows.childCount - 1)
-        val start = first.height / 2
-        val end = rows.height - last.height / 2
-        val params = binding.flightListLine.layoutParams as? ViewGroup.MarginLayoutParams
-            ?: return
-        params.height = (end - start).coerceAtLeast(0)
-        params.topMargin = start
-        binding.flightListLine.layoutParams = params
     }
 
     /**
