@@ -34,14 +34,26 @@ object MapFocus {
      */
     private const val FIT = 1.0
 
+    /**
+     * FIT für ein einzelnes Land bzw. einen einzelnen Staat (Auge in der Liste):
+     * etwas über 1.0, damit das Land nach dem Klick noch größer auf dem
+     * Bildschirm steht - seine äußersten Punkte rücken dafür leicht über den
+     * Rand hinaus (beim Kachel-Zoom auf eine ganze Region bleibt FIT = 1.0, da
+     * sonst ein Kontinent abgeschnitten würde).
+     */
+    private const val FIT_FOCUS = 1.3
+
     /** Kleinster/groesster erlaubter Winkelabstand für die Zoomformel. */
     private const val SPAN_MIN = 2.0
     private const val SPAN_MAX = 170.0
 
-    /** Zoomstufe für eine Winkelausdehnung in Grad, begrenzt auf den Zoombereich. */
-    fun zoomForSpan(spanDeg: Double): Float {
+    /**
+     * Zoomstufe für eine Winkelausdehnung in Grad, begrenzt auf den Zoombereich.
+     * [fit] siehe [FIT] bzw. [FIT_FOCUS].
+     */
+    fun zoomForSpan(spanDeg: Double, fit: Double = FIT): Float {
         val span = spanDeg.coerceIn(SPAN_MIN, SPAN_MAX)
-        val zoom = FIT / sin(Math.toRadians(span) / 2.0)
+        val zoom = fit / sin(Math.toRadians(span) / 2.0)
         return zoom.toFloat().coerceIn(RubbelkarteView.ZOOM_MIN, RubbelkarteView.ZOOM_MAX)
     }
 
@@ -216,16 +228,18 @@ object MapFocus {
     }
 
     /**
-     * Fokus für ein einzelnes Land: Ankerpunkt des Landes, Ausdehnung über die
-     * Hauptlandmasse ([dominantRings]) - ein Überseegebiet wie Guayana oder
-     * Hawaii darf nicht den ganzen Zoom auf Weltansicht ziehen.
+     * Fokus für ein einzelnes Land (Auge in der Länderliste): Ankerpunkt des
+     * Landes, Ausdehnung über die Hauptlandmasse ([dominantRings]) - ein
+     * Überseegebiet wie Guayana oder Hawaii darf nicht den ganzen Zoom auf
+     * Weltansicht ziehen. Zoom mit [FIT_FOCUS], also näher heran als eine
+     * Regions-Kachel.
      */
     fun forCountry(country: CountryShapes.Country): Focus {
         val span = spanAround(
             country.labelLat, country.labelLon,
             ringPoints(dominantRings(country.rings))
         )
-        return Focus(country.labelLat, country.labelLon, zoomForSpan(span))
+        return Focus(country.labelLat, country.labelLon, zoomForSpan(span, FIT_FOCUS))
     }
 
     /**
@@ -250,6 +264,6 @@ object MapFocus {
             state.labelLat, state.labelLon,
             ringPoints(dominantRings(state.rings))
         )
-        return Focus(state.labelLat, state.labelLon, zoomForSpan(span))
+        return Focus(state.labelLat, state.labelLon, zoomForSpan(span, FIT_FOCUS))
     }
 }

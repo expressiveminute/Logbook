@@ -216,14 +216,15 @@
     </LinearLayout>
 
 
-    <!-- Dynamisches Maßband unten links, auf Höhe des untersten Zoom-Knopfes
-         rechts (unterer Rand wird wie bei map_controls in applyInsets gesetzt). -->
+    <!-- Dynamisches Maßband unten links: gleiche Höhe wie der unterste Zoom-Knopf
+         rechts (unterer Rand wird wie bei map_controls in applyInsets gesetzt),
+         linke Kante auf gleicher vertikaler Linie wie der Zurück-Knopf oben. -->
     <com.highfly.logbook.worldglobe.GlobeScaleBarView
         android:id="@+id/globe_scale_bar"
         android:layout_width="150dp"
         android:layout_height="56dp"
         android:layout_gravity="bottom|start"
-        android:layout_marginStart="16dp"
+        android:layout_marginStart="8dp"
         android:layout_marginBottom="20dp" />
 
     <TextView

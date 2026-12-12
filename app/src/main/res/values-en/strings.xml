@@ -14,8 +14,6 @@
     <string name="tile_time_in_years">in years</string>
     <string name="tile_airlines">Airlines</string>
     <string name="tile_globe">Globe</string>
-    <string name="globe_toggle_2d">2D</string>
-    <string name="globe_toggle_3d">3D</string>
     <string name="tile_routes">Airports</string>
     <string name="tile_flight_routes">Flight routes</string>
     <string name="tile_layover">Layover</string>
@@ -427,6 +425,7 @@
     <string name="class_business">Business</string>
     <string name="class_first">First</string>
     <string name="class_jump">Jump</string>
+    <string name="class_uncategorized">Uncategorized</string>
     <string name="airport_departure_label">FROM</string>
     <string name="airport_arrival_label">TO</string>
     <string name="layover_label">Layover</string>

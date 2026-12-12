@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """
-Erzeugt die Texturen der Kugel-Ansichten (2048 x 1024, equirektangular, RGB):
+Erzeugt die Textur der Kugel-Ansicht (2048 x 1024, equirektangular, RGB):
     app/src/main/assets/globe/earth_2048.png        Land + gebakte Grenzen (Dashboard-Preview)
-    app/src/main/assets/globe/earth_2048_plain.png  reiner Ozean (3D-Detailansicht)
 
 Quelle ist das vorhandene Asset `country_shapes.bin` (Format siehe CountryShapes.kt,
 Version 2: int32-Magic "CSHP", Koordinaten als int32 in 1/1440 Grad, lon/lat abwechselnd).
@@ -10,16 +9,11 @@ Version 2: int32-Magic "CSHP", Koordinaten als int32 in 1/1440 Grad, lon/lat abw
 In der Preview werden Land und Laendergrenzen direkt in die Textur gezeichnet (bake): Dort
 ist die Kugel eine einzige Textur-Sphaere - Freiraeume zwischen Laendern wie bei getrennten
 Vektor-Pfaden sind prinzipiell unmoeglich, und bei der kleinen Preview reicht die
-Textur-Aufloesung. In der Detailansicht (WorldWindKotlin) waere die gerasterte Kueste beim
-Zoomen verpixelt und wuerde von den Vektor-Linien abweichen, deshalb ist die Detail-Textur
-`earth_2048_plain.png` reiner Ozean: Land und Grenzen kommen dort vollstaendig als Vektoren
-(direkt aus `country_shapes.bin` gebaut, siehe `GlobeWorldWindShapes.kt`), damit Kueste und
-Grenzlinie auf jeder Zoomstufe deckungsgleich sind.
+Textur-Aufloesung.
 
 Aufruf: python3 tools/build_globe_texture.py
 Farben sind auf den immer dunklen App-Modus abgestimmt (Ozean dunkelblau, Land hellgrau-
-blau, Grenzen hell). Nach jeder Aenderung neu laufen lassen; geprueft von
-GlobeTextureAssetTest.
+blau, Grenzen hell). Nach jeder Aenderung neu laufen lassen.
 """
 
 import math
@@ -33,7 +27,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SRC = os.path.join(ROOT, "app", "src", "main", "assets", "country_shapes.bin")
 OUT_DIR = os.path.join(ROOT, "app", "src", "main", "assets", "globe")
 OUT = os.path.join(OUT_DIR, "earth_2048.png")
-OUT_PLAIN = os.path.join(OUT_DIR, "earth_2048_plain.png")
 
 W, H = 2048, 1024
 UNITS_PER_DEGREE = 1440.0
@@ -246,17 +239,14 @@ def main():
     print(f"{len(countries)} Laender, {ring_total} Ringe, {point_total} Punkte")
 
     os.makedirs(OUT_DIR, exist_ok=True)
-    # Preview: Land + Gradnetz + gebakte Grenzen. Detailansicht: reiner Ozean -
-    # Land und Grenzen kommen dort als Vektoren direkt aus country_shapes.bin
-    # (GlobeWorldWindShapes.kt).
-    for path, with_land, with_borders in ((OUT, True, True), (OUT_PLAIN, False, False)):
-        img = render(countries, with_land, with_borders)
-        img.save(path, optimize=True)
-        size = os.path.getsize(path)
-        print(f"geschrieben: {os.path.relpath(path, ROOT)} ({W}x{H}, {size / 1024:.0f} KiB)")
-        if size > 3 * 1024 * 1024:
-            print("WARNUNG: Textur groesser als 3 MiB", file=sys.stderr)
-            sys.exit(1)
+    # Land + Gradnetz + gebakte Grenzen direkt in die Textur.
+    img = render(countries, True, True)
+    img.save(OUT, optimize=True)
+    size = os.path.getsize(OUT)
+    print(f"geschrieben: {os.path.relpath(OUT, ROOT)} ({W}x{H}, {size / 1024:.0f} KiB)")
+    if size > 3 * 1024 * 1024:
+        print("WARNUNG: Textur groesser als 3 MiB", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

@@ -411,36 +411,9 @@
         <action
             android:id="@+id/action_world_map_to_entries"
             app:destination="@id/nav_entries" />
-        <action
-            android:id="@+id/action_world_map_to_globe"
-            app:destination="@id/nav_globe" />
     </fragment>
 
-    <fragment
-        android:id="@+id/nav_globe"
-        android:name="com.highfly.logbook.GlobeFragment"
-        tools:layout="@layout/fragment_globe">
-
-        <action
-            android:id="@+id/action_globe_to_entries"
-            app:destination="@id/nav_entries" />
-        <action
-            android:id="@+id/action_globe_to_world_map"
-            app:destination="@id/nav_world_map" />
-    </fragment>
-
-    <!-- 3D-Detailkugel (WorldWindKotlin), geöffnet per Tap auf die Dashboard-Preview. -->
-    <fragment
-        android:id="@+id/nav_globe_ww"
-        android:name="com.highfly.logbook.GlobeWorldWindFragment"
-        tools:layout="@layout/fragment_globe_worldwind">
-
-        <action
-            android:id="@+id/action_globe_ww_to_world_map"
-            app:destination="@id/nav_world_map" />
-    </fragment>
-
-    <!-- Neue interaktive Weltkugel (Paket worldglobe), geöffnet per Tap auf die
+    <!-- Interaktive Weltkugel (Paket worldglobe), geöffnet per Tap auf die
          Dashboard-Preview-Kugel: alle geloggten Flugverbindungen als
          Großkreisbögen, Flughäfen als Dreilettercode-Badges. -->
     <fragment

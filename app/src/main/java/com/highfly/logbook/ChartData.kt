@@ -873,11 +873,24 @@ object ChartData {
             filtered = filtered.filter { normalizeClassType(it.classType) == target }
         }
         val colors = ClassColorSchemes.colorsFor(Settings.getClassScheme(context))
-        return classTypes.mapIndexed { index, type ->
+        val slices = classTypes.mapIndexed { index, type ->
             val label = context.getString(type.resId)
             val value = filtered.count { normalizeClassType(it.classType) == type.canonical }
             Slice(label, value, colors[index])
-        }.filter { it.value > 0 }
+        }.filter { it.value > 0 }.toMutableList()
+        // Flüge ohne gespeicherte Reiseklasse landen in einem eigenen grauen
+        // Stück "Unkategorisiert" (hinten angehängt).
+        val uncategorized = filtered.count { normalizeClassType(it.classType).isNullOrBlank() }
+        if (uncategorized > 0) {
+            slices.add(
+                Slice(
+                    context.getString(R.string.class_uncategorized),
+                    uncategorized,
+                    R.color.class_uncategorized
+                )
+            )
+        }
+        return slices
     }
 
     fun travelTypeSlices(context: Context): List<Slice> =

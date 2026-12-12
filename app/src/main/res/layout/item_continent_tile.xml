@@ -47,8 +47,9 @@
             android:paddingHorizontal="8dp"
             android:paddingVertical="@dimen/continent_tile_padding">
 
-        <!-- Name und Länderzahl in der Akzentfarbe, passend zu Ring, Sternen
-             und dem Balken oben auf der Seite. -->
+        <!-- Name und Länderzahl in Weiss, nur Ring und Sterne tragen die
+             Akzentfarbe. Im Layout nur ?attr/colorPrimary als Platzhalter -
+             das Fragment setzt die Farbe programmatisch. -->
         <TextView
             android:id="@+id/tv_continent_name"
             android:layout_width="match_parent"

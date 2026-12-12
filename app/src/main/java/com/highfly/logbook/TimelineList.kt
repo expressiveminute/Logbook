@@ -16,8 +16,10 @@ import com.highfly.logbook.databinding.ItemLayoverTimelineBinding
  * wie auf der Flugstrecken-Detailseite: Titel mittig mit Mengentext
  * (z. B. "12 weitere Flüge"), daneben links und rechts je ein Aufklapp-Pfeil.
  * Antippen der Kopfzeile klappt die Liste auf und zu und dreht beide Pfeile
- * mit. Die Liste startet immer zugeklappt; die Zeilen werden trotzdem sofort
- * gebaut, damit das Aufklappen nicht auf den Aufbau warten muss.
+ * mit. Die Liste startet beim ersten Aufbau zugeklappt; der Aufklapp-Zustand
+ * bleibt über Neuladen erhalten (z. B. nach der Rückkehr von der Bordkarte).
+ * Die Zeilen werden trotzdem sofort gebaut, damit das Aufklappen nicht auf
+ * den Aufbau warten muss.
  *
  * Genutzt von allen Seiten mit Flugliste (Flugstrecke, Reisebuddy, Layover,
  * Flugzeug/Hangar, Airline), damit die Liste überall gleich aussieht und
@@ -70,7 +72,8 @@ class TimelineListController(
     /**
      * Baut die Liste mit [entries] auf (der jüngste oben, wie überall auf den
      * Detailseiten) und setzt die Kopfzeile: Titel als Mengentext über
-     * [pluralRes] mit [count], Pfeile sichtbar, Liste zugeklappt. [bindRow]
+     * [pluralRes] mit [count], Pfeile sichtbar, Aufklapp-Zustand bleibt
+     * erhalten. [bindRow]
      * füllt eine Zeile (Datum, Punkte, Route, Meta, Buddy, Kommentar),
      * [onEntryClick] reagiert auf den Tipp auf eine Zeile (Bordkarte öffnen).
      */
@@ -92,10 +95,13 @@ class TimelineListController(
         toggleStart.visibility = View.VISIBLE
         toggleEnd.visibility = View.VISIBLE
         title.text = context.resources.getQuantityString(pluralRes, count, count)
-        expanded = false
-        root.visibility = View.GONE
-        toggleStart.rotation = 0f
-        toggleEnd.rotation = 0f
+        // Aufklapp-Zustand übernehmen, nicht zurücksetzen: Beim Neuladen der
+        // Seite (z. B. Rückkehr von der Bordkarte) soll die Liste so bleiben,
+        // wie der Nutzer sie hinterlassen hat.
+        root.visibility = if (expanded) View.VISIBLE else View.GONE
+        val rotation = if (expanded) 180f else 0f
+        toggleStart.rotation = rotation
+        toggleEnd.rotation = rotation
         list.removeAllViews()
         entries.forEachIndexed { index, entry ->
             val row = ItemLayoverTimelineBinding.inflate(inflater, list, false)

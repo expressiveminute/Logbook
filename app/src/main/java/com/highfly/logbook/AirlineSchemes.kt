@@ -150,6 +150,19 @@ object AirlineSchemes {
         return themePrimary(context)
     }
 
+    /**
+     * Akzentfarbe für die Karten (Rubbelkarte: Balken oben, besuchte Länder,
+     * Kontinent-Kacheln mit Ring und Prozent): beim LH-Schema das LH-Gold
+     * #FFAD00 ([R.color.airline_lh_boarding_gold]), bei den übrigen Schemata
+     * die jeweilige Marken-Akzentfarbe bzw. das Theme-Primär.
+     */
+    fun mapAccentColor(context: Context): Int {
+        if (Settings.getAccentColor(context) == LH_KEY) {
+            return ContextCompat.getColor(context, R.color.airline_lh_boarding_gold)
+        }
+        return accentColor(context)
+    }
+
     /** Theme-Primärfarbe (bei klassischen Akzentfarben die Akzentfarbe selbst). */
     private fun themePrimary(context: Context): Int {
         val tv = TypedValue()

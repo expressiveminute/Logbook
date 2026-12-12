@@ -14,8 +14,6 @@
     <string name="tile_time_in_years">in Jahren</string>
     <string name="tile_airlines">Fluggesellschaften</string>
     <string name="tile_globe">Weltkugel</string>
-    <string name="globe_toggle_2d">2D</string>
-    <string name="globe_toggle_3d">3D</string>
     <string name="tile_routes">Flughäfen</string>
     <string name="tile_flight_routes">Flugrouten</string>
     <string name="tile_layover">Layover</string>
@@ -437,6 +435,7 @@
     <string name="class_business">Business</string>
     <string name="class_first">First</string>
     <string name="class_jump">Jump</string>
+    <string name="class_uncategorized">Unkategorisiert</string>
     <string name="airport_departure_label">FROM</string>
     <string name="airport_arrival_label">TO</string>
     <string name="layover_label">Layover</string>

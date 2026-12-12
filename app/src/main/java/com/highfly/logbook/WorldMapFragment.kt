@@ -193,12 +193,6 @@ class WorldMapFragment : LogbookFragment() {
         binding.btnZoomIn.setOnClickListener { mapView?.controller?.zoomIn() }
         binding.btnZoomOut.setOnClickListener { mapView?.controller?.zoomOut() }
         binding.btnReset.setOnClickListener { mapView?.let { setStandardView(it) } }
-        // „3D“-Knopf unter dem Orientierungs-Knopf: zurück zur Weltkugel;
-        // der aktive Filter wird mitgenommen.
-        binding.btnToggle3d.setOnClickListener {
-            val bundle = Bundle().apply { activeMapFilter.writeTo(this) }
-            findNavController().navigate(R.id.action_world_map_to_globe, bundle)
-        }
         binding.btnFilter.setOnClickListener { showFilterDialog() }
         // Der Zurueck-Pfeil neben dem Filter setzt den Kartenfilter zurueck;
         // er ist nur sichtbar, solange ein Filter aktiv ist.
@@ -228,13 +222,8 @@ class WorldMapFragment : LogbookFragment() {
         loadAndRender()
 
         // Apply the configured map orientation (default landscape); restore
-        // portrait when leaving. Wird die Karte über die Weltkugel („2D“)
-        // geöffnet, läuft sie immer im Querformat.
+        // portrait when leaving.
         applyOrientationSetting()
-        if (arguments?.getBoolean(MapFilter.ARG_FORCE_LANDSCAPE) == true) {
-            requireActivity().requestedOrientation =
-                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        }
     }
 
     /**

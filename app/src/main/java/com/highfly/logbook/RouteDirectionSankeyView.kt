@@ -2,6 +2,7 @@ package com.highfly.logbook
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -11,10 +12,13 @@ import android.view.View
 
 /**
  * Sankey-artige Darstellung der beiden Richtungen einer Strecke als
- * harmonischer Fluss: zwei Balken, deren Beschriftung (Strecke + Anzahl mit x,
- * z. B. "FRA – JFK  12x") INNERHALB des Balkens steht. Die Balken fließen hinten
+ * harmonischer Fluss: zwei Balken, deren Beschriftung (Strecke, z. B.
+ * "FRA – JFK", plus Anzahl mit x in einem voll mit Akzentfarbe gefüllten
+ * Kreis, z. B. "12x") INNERHALB des Balkens steht. Die Balken fließen hinten
  * über Arme in ein großes Summenfeld rechts (ca. 1/4 der Breite, volle Höhe)
- * zusammen, das die Gesamtanzahl mit x trägt ("15x"). Zwischen Balken und
+ * zusammen, das die Gesamtanzahl mit x in einem akzentfarbenen Kreis trägt
+ * ("15x").
+ * Zwischen Balken und
  * Summenfeld liegt eine Arm-Zone ([ARM_GAP_DP]), in der die Arme sichtbar
  * geschwungen fließen. Die Balken sind proportional zu den Anzahlen breit;
  * ihre Beschriftung steht immer innerhalb des Balkens. Wurde nur eine Richtung
@@ -26,9 +30,12 @@ import android.view.View
  * Kante ist gerade - dort schließt der Arm mit voller Balkenhöhe nahtlos an,
  * ohne Ecke.
  *
- * Farben: nur die Akzentfarbe des aktiven Schemas
- * ([AirlineSchemes.accentColor]: bei LH #FF996800) für Balken und Arme, plus
- * die Oberflächen- bzw. Kontrastfarben - keine weiteren Farben.
+ * Farben: Balken und Arme in der Primärfarbe des aktiven Schemas
+ * ([AirlineSchemes.primaryColor]: bei LH das dunkle Blau), die Beschriftung
+ * (Strecke) darauf in der Kontrastfarbe. Jede Flugzahl (Hinflug, Rückflug,
+ * Gesamt) steht in einem voll mit der Akzentfarbe des Schemas gefüllten
+ * Kreis ([AirlineSchemes.accentColor]: bei LH #FF996800) mit weisser Schrift
+ * innen.
  */
 class RouteDirectionSankeyView @JvmOverloads constructor(
     context: Context,
@@ -45,27 +52,33 @@ class RouteDirectionSankeyView @JvmOverloads constructor(
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val bandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { isFakeBoldText = true }
-    private val totalPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { isFakeBoldText = true }
+    private val countPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { isFakeBoldText = true }
+    private val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
     private val bandPath = Path()
     private val barPath = Path()
     private val barRect = RectF()
 
     init {
-        // Akzentfarbe des aktiven Farbschemas (bei LH #FF996800), Text darauf in
-        // der Kontrastfarbe wie auf der Bordkarte.
+        // Primärfarbe des aktiven Farbschemas (bei LH das dunkle Blau) für
+        // Balken und Arme, Streckenbeschriftung darauf in der Kontrastfarbe
+        // wie auf der Bordkarte. Die Flugzahlen sitzen in voll akzentfarbenen
+        // Kreisen (bei LH #FF996800) mit weisser Schrift innen.
+        val schemeKey = Settings.getAccentColor(context)
+        val primary = AirlineSchemes.primaryColor(context)
         val accent = AirlineSchemes.accentColor(context)
-        val onAccent = BoardingPassLogic.textColorFor(Settings.getAccentColor(context), accent)
-        barPaint.color = accent
+        val onPrimary = BoardingPassLogic.textColorFor(schemeKey, primary)
+        barPaint.color = primary
         // Arme in derselben vollen Farbe wie die Balken - mit Deckkraft gäbe es
         // an den Kanten sichtbare Ränder.
-        bandPaint.color = accent
-        labelPaint.color = onAccent
-        totalPaint.color = onAccent
+        bandPaint.color = primary
+        labelPaint.color = onPrimary
+        circlePaint.color = accent
+        countPaint.color = Color.WHITE
         labelPaint.textSize = sp(13)
         // Gesamtzahl im großen Summenfeld rechts deutlich größer als die
         // Zeilenbeschriftung.
-        totalPaint.textSize = sp(20)
+        countPaint.textSize = sp(20)
     }
 
     /** Setzt die beiden Richtungen mit ihren Flugzahlen. */
@@ -92,10 +105,11 @@ class RouteDirectionSankeyView @JvmOverloads constructor(
         val row1Top = padTop
         val row2Top = padTop + barH + rowGap
 
-        // Balken beginnen am linken Rand; die Beschriftung (Strecke + Anzahl
-        // mit x, z. B. "FRA – JFK  12x") steht INNERHALB des Balkens.
-        val text1 = "$forwardLabel  ${forward}x"
-        val text2 = "$backwardLabel  ${backward}x"
+        // Balken beginnen am linken Rand; die Beschriftung (Strecke, z. B.
+        // "FRA – JFK") steht INNERHALB des Balkens, die Anzahl mit x ("12x")
+        // in einem voll akzentfarbenen Kreis daneben.
+        val count1 = "${forward}x"
+        val count2 = "${backward}x"
 
         val span = (row2Top + barH) - row1Top
 
@@ -117,7 +131,8 @@ class RouteDirectionSankeyView @JvmOverloads constructor(
         val single = singleRow(forward, backward)
         val singleTop = row1Top + (span - barH) / 2f
         val singleW = if (forward > 0) w1 else w2
-        val singleText = if (forward > 0) text1 else text2
+        val singleLabel = if (forward > 0) forwardLabel else backwardLabel
+        val singleCount = if (forward > 0) count1 else count2
 
         // 1. Arme zuerst (vom Balken-Ende zum passenden Stück des Summenfelds).
         if (total > 0) {
@@ -150,52 +165,91 @@ class RouteDirectionSankeyView @JvmOverloads constructor(
             }
         }
 
-        // 3. Summenfeld rechts mit der Gesamtanzahl und x.
+        // 3. Summenfeld rechts: voll akzentfarbener Kreis, darin die
+        // Gesamtanzahl mit x in Weiss, mittig im Feld.
         barRect.set(totalBarX, totalBarY, width.toFloat(), totalBarY + totalBarH)
         canvas.drawRoundRect(barRect, dp(8), dp(8), barPaint)
-        totalPaint.textAlign = Paint.Align.CENTER
-        // Große Schrift, aber so verkleinert, dass die Gesamtzahl in das Feld
-        // hineinpasst (bei vierstelligen Zahlen z. B. "1250x").
+        countPaint.textAlign = Paint.Align.CENTER
+        // Große Schrift, aber so verkleinert, dass der Kreis samt Zahl in das
+        // Feld hineinpasst (bei vierstelligen Zahlen z. B. "1250x").
         val totalText = "${total}x"
-        var size = sp(20)
-        totalPaint.textSize = size
-        while (totalPaint.measureText(totalText) > totalBarW - dp(8) && size > sp(10)) {
-            size *= 0.9f
-            totalPaint.textSize = size
+        var totalSize = sp(20)
+        var totalR = circleRadius(totalText, totalSize)
+        val maxR = minOf(totalBarW, totalBarH) / 2f - dp(6)
+        while (totalR > maxR && totalSize > sp(10)) {
+            totalSize *= 0.9f
+            totalR = circleRadius(totalText, totalSize)
         }
+        val totalCx = totalBarX + totalBarW / 2f
+        val totalCy = totalBarY + totalBarH / 2f
+        canvas.drawCircle(totalCx, totalCy, totalR, circlePaint)
         canvas.drawText(
             totalText,
-            totalBarX + totalBarW / 2f,
-            baseline(totalBarY, totalBarH, totalPaint),
-            totalPaint
+            totalCx,
+            baseline(totalBarY, totalBarH, countPaint),
+            countPaint
         )
 
-        // 4. Zeilenbeschriftung innerhalb des Balkens (Kontrastfarbe); passt sie
+        // 4. Zeilenbeschriftung innerhalb des Balkens: Strecke in der
+        // Kontrastfarbe, Anzahl mit x im akzentfarbenen Kreis daneben; passt beides
         // nicht hinein (schmaler Balken), wird die Schrift verkleinert - nie
         // über den Balken hinaus in die Arm-Zone.
         if (single) {
-            drawRowText(canvas, singleText, singleW, singleTop, barH)
+            drawRowText(canvas, singleLabel, singleCount, singleW, singleTop, barH)
         } else {
-            drawRowText(canvas, text1, w1, row1Top, barH)
-            drawRowText(canvas, text2, w2, row2Top, barH)
+            drawRowText(canvas, forwardLabel, count1, w1, row1Top, barH)
+            drawRowText(canvas, backwardLabel, count2, w2, row2Top, barH)
         }
     }
 
     /**
-     * Beschriftung [text] INNERHALB des Balkens der Breite [w] (Kontrastfarbe).
-     * Passt der Text nicht hinein, wird die Schrift verkleinert - sie darf nie
-     * über den Balken hinaus in die Arm-Zone vor dem Summenfeld laufen.
+     * Strecke [label] und Anzahl [count] INNERHALB des Balkens der Breite [w]:
+     * die Strecke in der Kontrastfarbe links, die Anzahl in einem voll
+     * akzentfarbenen Kreis rechts daneben. Passt beides nicht hinein, wird die Schrift
+     * verkleinert - sie darf nie über den Balken hinaus in die Arm-Zone vor
+     * dem Summenfeld laufen.
      */
-    private fun drawRowText(canvas: Canvas, text: String, w: Float, barTop: Float, barH: Float) {
-        labelPaint.color = totalPaint.color
+    private fun drawRowText(
+        canvas: Canvas,
+        label: String,
+        count: String,
+        w: Float,
+        barTop: Float,
+        barH: Float
+    ) {
         labelPaint.textAlign = Paint.Align.LEFT
+        countPaint.textAlign = Paint.Align.CENTER
+        val gap = dp(6)
         var size = sp(13)
-        labelPaint.textSize = size
-        while (labelPaint.measureText(text) > w - dp(16) && size > sp(9)) {
-            size *= 0.9f
-            labelPaint.textSize = size
+        var labelW = 0f
+        var circleR = 0f
+        fun layout(s: Float) {
+            labelPaint.textSize = s
+            countPaint.textSize = s
+            labelW = labelPaint.measureText(label)
+            circleR = circleRadius(count, s)
         }
-        canvas.drawText(text, dp(8), baseline(barTop, barH, labelPaint), labelPaint)
+        layout(size)
+        while (labelW + gap + circleR * 2f > w - dp(16) && size > sp(9)) {
+            size *= 0.9f
+            layout(size)
+        }
+        canvas.drawText(label, dp(8), baseline(barTop, barH, labelPaint), labelPaint)
+        val cx = dp(8) + labelW + gap + circleR
+        val cy = barTop + barH / 2f
+        canvas.drawCircle(cx, cy, circleR, circlePaint)
+        canvas.drawText(count, cx, baseline(barTop, barH, countPaint), countPaint)
+    }
+
+    /**
+     * Radius des akzentfarbenen Kreises um [text] bei Schriftgröße [size]: so
+     * gross wie der Text plus Polster, damit die weisse Zahl mittig im Kreis steht.
+     */
+    private fun circleRadius(text: String, size: Float): Float {
+        countPaint.textSize = size
+        val textW = countPaint.measureText(text)
+        val textH = countPaint.descent() - countPaint.ascent()
+        return maxOf(textW / 2f, textH / 2f) + dp(4)
     }
 
     /**

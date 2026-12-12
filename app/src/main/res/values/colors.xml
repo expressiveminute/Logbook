@@ -14,6 +14,7 @@
     <color name="class_business_bg">#FF47616C</color>
     <color name="class_first_bg">#FFA54A4A</color>
     <color name="class_jump_bg">#FF757575</color>
+    <color name="class_uncategorized">#FF9E9E9E</color>
 
     <!-- Class text colors (entries list) -->
     <color name="class_economy_text">#FF4C6E48</color>

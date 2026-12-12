@@ -4,7 +4,7 @@ import android.os.Bundle
 
 /**
  * Filter der Kartenansichten (Weltkarte [WorldMapFragment] und Weltkugel
- * [GlobeFragment]), siehe `sheet_map_filter.xml`. Feldwerte sind die
+ * [com.highfly.logbook.worldglobe.WorldGlobeFragment]), siehe `sheet_map_filter.xml`. Feldwerte sind die
  * Anzeigetexte (bzw. "yes"/"no" beim Layover); leer heisst "kein Filter".
  */
 data class MapFilter(
@@ -54,9 +54,6 @@ data class MapFilter(
     }
 
     companion object {
-        /** Navigationsargument: 2D-Karte (Weltkarte) immer im Querformat öffnen. */
-        const val ARG_FORCE_LANDSCAPE = "forceLandscape"
-
         /** Liest den Filter aus einem Bundle; ohne Keys ein leerer Filter. */
         fun fromBundle(bundle: Bundle?): MapFilter {
             if (bundle == null) return MapFilter()

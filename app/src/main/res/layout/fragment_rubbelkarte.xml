@@ -69,8 +69,10 @@
 
         <!-- Gesamtstand der besuchten Länder: Beschriftung links, Prozent rechts,
              darüber der Balken, der sich von links nach rechts füllt. Balken und
-             Prozent in der Akzentfarbe (colorPrimary), passend zu den Kacheln
-             unten. Er steht über
+             Prozent stehen in der effektiven Akzentfarbe der App - im Layout nur
+             ?attr/colorPrimary als Platzhalter, das Fragment setzt die Farbe
+             programmatisch (beim LH-Schema sonst der Braunton). Passend zu den
+             Kacheln unten. Er steht über
              der Kugel, damit der Fortschritt auch beim Drehen der Kugel im Blick
              bleibt, und wird zusammen mit der Kachelzeile ausgeblendet, wenn die
              Länderumrisse fehlen. -->
@@ -130,7 +132,7 @@
             <!-- Die Kugel selbst lässt links und rechts den Abstand, den sie
                  braucht, und nutzt beim Zoomen die volle Breite. Deshalb geht
                  dieses Feld ohne Innenabstand bis an den Seitenrand. -->
-            <com.highfly.logbook.RubbelkarteView
+            <com.highfly.logbook.worldglobe.WorldGlobeView
                 android:id="@+id/rubbelkarte"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"

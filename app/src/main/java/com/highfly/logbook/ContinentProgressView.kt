@@ -3,6 +3,7 @@ package com.highfly.logbook
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.text.TextPaint
@@ -21,8 +22,9 @@ import kotlin.math.sin
  * Ring in der Kontinent-Kachel: der volle Kreis steht für alle Länder des
  * Kontinents, der farbige Bogen für die davon besuchten. In der Mitte steht
  * der Anteil in Prozent, darunter - in der Kachel selbst - die absolute Zahl
- * wie 10 von 40. Bogen, Sterne und Prozentzahl stehen in der Akzentfarbe
- * (colorPrimary), nur die Spur bleibt colorOutline.
+ * wie 10 von 40. Bogen und Sterne stehen in der Akzentfarbe der Karte
+ * ([AirlineSchemes.mapAccentColor] - beim LH-Schema das Gold #FFAD00), die
+ * Prozentzahl in der Ringmitte bleibt Weiss; nur die Spur bleibt colorOutline.
  *
  * Die Kachel gibt dem Ring festen Anteil an der Höhe, deshalb misst er sich
  * quadratisch. Ein nichtquadratisches Feld wäre aber kein Fehler: gezeichnet
@@ -106,15 +108,14 @@ class ContinentProgressView @JvmOverloads constructor(
         trackPaint.color = MaterialColors.getColor(
             this, com.google.android.material.R.attr.colorOutline
         )
-        // Füllbogen, Sterne und Prozentzahl in der Akzentfarbe - bei einem
-        // Airline-Schema ist colorPrimary die Schema-Akzentfarbe, passend zu
-        // Karte und Balken. Nur die Spur bleibt colorOutline.
-        progressPaint.color = MaterialColors.getColor(
-            this, com.google.android.material.R.attr.colorPrimary
-        )
-        percentPaint.color = MaterialColors.getColor(
-            this, com.google.android.material.R.attr.colorPrimary
-        )
+        // Füllbogen und Sterne in der Akzentfarbe der Karte
+        // ([AirlineSchemes.mapAccentColor] - beim LH-Schema das Gold #FFAD00,
+        // nicht das Theme-colorPrimary in Braunton), passend zu Karte und
+        // Balken. Die Prozentzahl in der Ringmitte und die Kachelschrift
+        // bleiben Weiss. Nur die Spur bleibt colorOutline.
+        val accent = AirlineSchemes.mapAccentColor(context)
+        progressPaint.color = accent
+        percentPaint.color = Color.WHITE
         percentPaint.textSize = normaleSchriftgroesse
     }
 

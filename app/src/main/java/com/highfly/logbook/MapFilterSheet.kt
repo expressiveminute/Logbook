@@ -11,10 +11,11 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
 
 /**
- * Gemeinsamer Filter-Dialog der Kartenansichten (Weltkarte, Kugeln): bläst
+ * Gemeinsamer Filter-Dialog der Kartenansichten (Weltkarte, Weltkugel): bläst
  * `sheet_map_filter.xml` auf und liefert den gewählten [MapFilter] an [onApply].
- * Genutzt von [GlobeWorldWindFragment]; [GlobeFragment]/[WorldMapFragment] haben
- * ihre historisch gewachsene eigene Variante und bleiben unangetastet.
+ * Genutzt von [com.highfly.logbook.worldglobe.WorldGlobeFragment];
+ * [WorldMapFragment] hat seine historisch gewachsene eigene Variante und
+ * bleibt unangetastet.
  */
 object MapFilterSheet {
 

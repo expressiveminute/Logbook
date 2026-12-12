@@ -474,7 +474,7 @@ class MainActivity : AppCompatActivity() {
         val showHeader = dest == R.id.nav_dashboard
         val isAddEntry = dest == R.id.nav_add_entry
         // Weltkarte und Weltkugel haben keine schwebende Navigationsleiste.
-        val isWorldMap = dest == R.id.nav_world_map || dest == R.id.nav_globe || dest == R.id.nav_globe_ww || dest == R.id.nav_world_globe
+        val isWorldMap = dest == R.id.nav_world_map || dest == R.id.nav_world_globe
         val isImport = dest == R.id.nav_import
 
         binding.appBar.visibility = if (showHeader) View.VISIBLE else View.GONE

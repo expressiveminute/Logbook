@@ -150,7 +150,7 @@ und `tmp_ne/airports.csv` zwei Assets:
   Der Beschriftungsanker ist der ungefähre Pol der Unzugänglichkeit (Gitterpunkt mit
   größtem Randabstand innerhalb des Landes), damit er bei konkaven Ländern (Norwegen,
   Thailand) nicht im Meer landet; Hauptstädte der Staaten werden ins Polygon geklemmt.
-  In der App füllen `GlobeView` (pro Ring) und `RubbelkarteView` (pro Land, WINDING) die
+  In der App füllen `WorldGlobeView` (pro Ring) und `RubbelkarteView` (pro Land, WINDING) die
   Flächen, damit Enklaven (Vatikan, San Marino, Lesotho) Löcher bleiben.
 - `app/src/main/assets/airports/airports_regions.json` – IATA → Region („FRA“ → „DE-HE“),
   nur US/DE. `AirportData.region` lädt sie. Geprüft von `StateShapesTest` (Format +
@@ -217,7 +217,9 @@ ist das Vektormittel der Beschriftungsanker, die Ausdehnung der Abstand zu den R
 Übersee-Exklaven wie Guayana, Kanaren, Hawaii – fallen heraus, sonst zoomt ein einzelnes Land
 auf Weltansicht; mehrere große Inseln wie in Indonesien bleiben erhalten), Zoom über
 `MapFocus.zoomForSpan` mit `FIT = 1.0` –
-damit liegen die Randpunkte noch innerhalb der sichtbaren Fläche. Ist die Seite unten offen
+damit liegen die Randpunkte noch innerhalb der sichtbaren Fläche. Für ein einzelnes Land bzw.
+einen Staat (Auge in der Liste, `MapFocus.forCountry`/`forState`) gilt `FIT_FOCUS = 1.3`, der Zoom
+geht also bewusst über den Rand hinaus, damit das Land größer zu sehen ist. Ist die Seite unten offen
 (`setBottomCover`), rechnet `RubbelkarteView.zoomTo` den Zoom über `zoomForCover` kleiner und
 `centerShiftFor` zentriert die Kugel auf die **Mitte des sichtbaren Streifens** (statt nur
 wenig nach oben), damit die Region nicht hinter der Seite abgeschnitten wird (z. B.
@@ -356,6 +358,26 @@ keine passenden Flüge gibt. Gelesen wird die Liste bei jedem `onResume` neu aus
 Die anderen Nutzer desselben Layouts (`FlightRouteDetailFragment`, `TravelBuddyDetailFragment`)
 lassen Titel und Liste unsichtbar.
 
+## Seite „Flugrouten“ – Sankey, Reiseklasse, Zeitstrahl-Zustand
+
+Die Flugstrecken-Detailseite (`FlightRouteDetailFragment`) zeigt oben ein Sankey-artiges Diagramm
+(`RouteDirectionSankeyView`, `route_sankey` in `fragment_flight_route_detail.xml`) für die beiden
+Richtungen der Strecke: Balken und Arme in der **Primärfarbe** des aktiven Schemas
+(`AirlineSchemes.primaryColor`, bei LH das dunkle Blau), die Streckenbeschriftung darauf in der
+Kontrastfarbe (`BoardingPassLogic.textColorFor`). Jede Flugzahl (Hinflug „12x“, Rückflug „3x“,
+Gesamt „15x“ im Summenfeld) steht in einem **voll mit der Akzentfarbe gefüllten Kreis**
+(`AirlineSchemes.accentColor`) mit **weisser Schrift** innen; passt der Inhalt nicht in einen
+Balken, wird die Schrift verkleinert.
+
+Das Reiseklassen-Kreisdiagramm (`ChartData.classSlices`) hängt Flüge **ohne** gespeicherte
+Reiseklasse als eigenes **graues** Stück „Unkategorisiert“ (`class_uncategorized`, Farbe
+`R.color.class_uncategorized`) hinten an; bei eingeschränkter Klassen-Auswahl (Kachel einer
+bestimmten Klasse) entfällt es, weil der Filter die Einträge ohne Klasse herauswirft.
+
+Der aufklappbare Zeitstrahl (`TimelineListController`, alle Detailseiten mit Flugliste) startet
+beim ersten Aufbau zugeklappt, behält seinen Aufklapp-Zustand aber über das Neuladen der Seite bei
+(z. B. nach Rückkehr von der Bordkarte) – `show()` setzt `expanded` nicht mehr zurück.
+
 ## Seite „Layover" – Detailseite
 
 Die Layover-Kachel öffnet dieselbe `TileDetailFragment` mit `MODE_LAYOVER`
@@ -447,314 +469,46 @@ Stammdaten-Zeilen entstehen aus `item_airport_fact.xml`, der Wikipedia-Link öff
 im Standardbrowser. Geprüft werden beide Assets von `AircraftFactsTest` und
 `AircraftPhotosAssetTest`.
 
-## Kachel und Seite „Weltkugel"
+## Kachel und Seite „Weltkugel“
 
-**Stand:** Basis ist die Kugel aus v0.0.44 (ein gemergter Land-Pfad, Vorschau-Dezimierung per
-`PREVIEW_RING_POINTS`); aus v0.0.45 wurden gezielt übernommen: undurchsichtige Dreilettercode-
-Badges, Auswahl per Tipp (nicht verbundene gräulich, ausgewählter mit Akzent-Rahmen -
-`GlobeView.Content.selectedIata`/`reached`), Beschriftungsstufen 3/5/7 (`ZOOM_CITIES` 10.4,
-`ZOOM_MORE_CITIES` 26.8, Stufe 3 = alle Ränge bis 3 mit Bildschirm-Rand-Prüfung) und
-unterstrichene Hauptstädte. Der v0.0.45-Umbau (pro-Land-Pfade, Dezimierungs-Cache, Low-LOD)
-wurde bewusst nicht übernommen.
+Es gibt genau **eine** Kugel: `worldglobe.WorldGlobeView` (Canvas, orthografische Projektion über
+`GlobeGeometry.Camera`). Die Dashboard-Kachel **Weltkugel** (`globe`, Icon `ic_globe`, quadratisch:
+in `FirstFragment.resizeStatTiles` bekommt sie die Höhe ihrer Breite) zeigt die GL-Preview
+(`worldglobe.WorldGlobePreviewView` + `WorldGlobePreviewRenderer`, `tile_globe_preview` in
+`item_dashboard_tile.xml`): Textur `assets/globe/earth_2048.png` (Land + gebakte Grenzen, erzeugt von
+`tools/build_globe_texture.py` aus `country_shapes.bin`), dazu die gefilterten Routen als Linien und
+die Airports als weisse Punkte; die Anfangsdrehung richtet sich nach der Homebase. Ein Tipp öffnet
+die Detailseite `nav_world_globe` (`worldglobe.WorldGlobeFragment`, `fragment_world_globe.xml`, Action
+`action_dashboard_to_globe`; `MainActivity` blendet wie bei der Weltkarte die Navigationsleiste aus).
 
-Die Dashboard-Kachel **Weltkugel** (`globe`, Icon `ic_globe`) ist die einzige Kartenkachel in
-`DashboardPrefs.DEFAULT_ROWS` (die frühere Weltkarte-Kachel `worldmap` wurde entfernt;
-`KEY_TILES` auf `tiles_standard_v21` erhöht). Sie ist **quadratisch**: in
-`FirstFragment.resizeStatTiles` bekommt sie die Höhe ihrer Breite (`maxOf(width, minHeight)`).
-Die Weltkarte-Kachel zeigte zuletzt eine animierte Vorschau-Kugel – die wurde entfernt
-(`WorldMapPreviewView` gelöscht); die einzige animierte Kugel auf dem Dashboard ist die in
-der Weltkugel-Kachel.
-In der Kachel (`tile_globe_preview` in `item_dashboard_tile.xml`) läuft eine kleine
-**langsam rotierende OpenGL-Preview-Kugel** (`com.highfly.logbook.globe.GlobePreviewView`, eine
-Umdrehung in 60 s, `GlobeRenderer.DEFAULT_ROTATION_SPEED_RAD_PER_MS`) – nicht bedienbar, reine
-Textur-Sphäre ohne Routen/Beschriftung. **Nur die Kugel selbst ist im Bild**: Die Kachel-Karte
-hinter der GL-View wird in `FirstFragment` transparent gemacht (kein Hintergrund, kein Rand),
-die Beschriftung ausgeblendet und die Preview füllt die ganze quadratische Kachel randlos
-(Padding/Margins 0). Zusätzlich wird die Preview-View per `outlineProvider`/`clipToOutline` auf
-den eingeschriebenen Kreis geclippt, der Fragment-Shader schreibt **premultiplied Alpha**
-(`vec4(color*alpha, alpha)`, BlendFunc `GL_ONE, GL_ONE_MINUS_SRC_ALPHA`) und die Surface ist
-`PixelFormat.TRANSLUCENT` mit `glClearColor(0,0,0,0)` – dadurch scheinen die Hintergrund-Flugzeuge
-(`PlaneBackgroundView`) um die Kugel herum durch; nur die Kugel selbst verdeckt sie. Es gibt also
-keinen schwarzen quadratischen Rand mehr.
-Sie ist um **45° gekippt**
-(`GlobeRenderer.TILT_DEG`), sodass **Europa mittig** sichtbar ist (Bildmitte ≈ 45° N, 15° O;
-geprüft von `GlobeRendererTiltTest`). Bewusst leichtgewichtig: GLES 2.0 ohne MSAA
-(weicher Rand im Fragment-Shader), `RENDERMODE_WHEN_DIRTY` mit `requestRender()` nur während
-der Drehung, Framerate auf ~20 fps gedeckelt (`GlobeRenderer.FRAME_INTERVAL_MS`), Textur max.
-2048×1024. Die Ländergrenzen sind in die Textur gebaked
-(`assets/globe/earth_2048.png`, erzeugt von `tools/build_globe_texture.py` aus
-`country_shapes.bin`) – Freiräume zwischen Ländern sind damit unmöglich. Lebenszyklus:
-die View pausiert den GL-Thread selbst bei detach/GONE/Fenster-unsichtbar, `FirstFragment`
-leitet zusätzlich `hostPause`/`hostResume` aus onPause/onResume weiter; Tap geht über
-`GlobePreviewView.TapListener` an `FirstFragment.openTile("globe")`. Ohne GLES2 auf dem Gerät
-zeigt die Kachel stattdessen das Icon (`glSupported`). Geprüft von `GlobeSphereTest` und
-`GlobeTextureAssetTest`.
+Dort zeichnet `WorldGlobeView` dieselbe Kugel interaktiv: Drehen per Finger, Pinch- und
+Doppeltipp-Zoom, Zoom-Knöpfe mit Faktor 1,6. Flugverbindungen als Großkreisbögen in der Akzentfarbe
+(`ROUTE_BASE_WIDTH_DP` 2 dp, feste Deckkraft `ROUTE_ALPHA` 0,80 – auch bei Badge-Auswahl, dort
+zeichnen die nicht verbundenen Bögen in derselben Breite mit 22/255 der Deckkraft), Flughäfen als Dreilettercode-Badges
+(undurchsichtige Pill in der Primärfarbe, weisser Ring, `BADGE_TEXT_SP` 8 sp; Tipp wählt aus und dimmt
+nicht verbundene Badges). Die Standort-Punkte der Städte/Hauptstädte werden **unter** den Badges
+gezeichnet (eine Dreilettercode-Kachel verdeckt den Punkt). **BER** (`TOP_BADGE`) wird immer als
+letzter Badge gezeichnet und liegt damit über allen anderen. **Beschriftungsstufen** über `worldglobe.GlobeLabels` (Zoom-Knopf = Faktor
+1,6): Ländernamen und Hauptstädte (unterstrichen) ab Zoomstufe 2 (`COUNTRY_ZOOM`/`CAPITAL_ZOOM` =
+`zoomForClicks(2)`), weitere Städte ab 3 Klicks (`CITY_ZOOM`), POIs erst ab 4 Klicks
+(`POI_ZOOM` – bei Zoomstufe 2 lägen POI-Namen sonst über Nachbarländern); Kollisionsauflösung
+in `GlobeLabels.declutter` (Städte/POIs weichen nur in 8 Positionen direkt am Punkt aus:
+4 Hauptrichtungen + 4 Ecken; passt keiner, wird die Beschriftung ausgeblendet statt krass
+verschoben; die Standortpunkte bleiben unverrückt). Ozean-/Meernamen (Tier `SEA`, kursiv, bläulich, ohne Punkt) erscheinen
+schon ab Zoomstufe 2; sie stehen mit den manuell gepflegten Städten (z. B. Durness, Stornoway,
+Abu Simbel, Scharm el-Scheich) in `MANUAL_CITIES`/`MANUAL_SEAS` in `tools/build_globe_labels.py`
+(Asset-Format: kind 1 = Hauptstadt, 2 = Meer mit leerem iso2; Dubletten zu cities5000 werden
+beim Bau automatisch übersprungen). **Sehenswürdigkeiten und Nationalparks** (Tier `POI`, braun
+`poiTextColor` (216,166,110) mit braunem Punkt, ab Zoomstufe 4 (`POI_ZOOM`), Priorität 9,
+Deckkraft wie die Städte gedimmt) stehen in
+`MANUAL_POIS` dort (kind 3: Pyramiden von Giza, Große Mauer, Grand Canyon, Mount Rushmore, …). Unten links der Maßstab (`worldglobe.GlobeScaleBarView`, linke Kante auf
+8 dp wie der Zurück-Knopf, Höhe des untersten Zoom-Knopfes). Der Satelliten-Modus (Schalter oben
+mittig) malt `assets/globe/earth_satellite_4096.jpg` (Blue Marble, equirektangular 4096×2048, NASA
+Public Domain via Wikimedia Commons „Whole world - land and oceans“, auf 4096×2048 skaliert) per
+`drawBitmapMesh` auf die Scheibe, Mesh `SAT_MESH_W`×`SAT_MESH_H` = 256×128.
 
-**Eine wiederverwendbare Kugel-Komponente** zeichnet überall dieselbe Weltkugel:
-`GlobeView` (Canvas, orthografische Projektion über `GeoMath.Globe`, Umrisse als
-Einheitsvektoren via `CountryShapes.Country.unitRings`). Der Pfadaufbau läuft auf einem
-Hintergrund-Thread, der Zeichen-Thread malt nur den zuletzt fertigen Zustand – Drehen per
-Finger mit Fling-Nachlauf, Pinch- und Doppeltipp-Zoom, programmatisch `zoomTo`/`resetToWorld`.
-Land + Grenzen immer, Flughafen-**Badges mit Dreilettercodes wie auf der Weltkarte**
-(undurchsichtige Pill in der **Primärfarbe** des aktiven Schemas — auf der Kugel-Seite über
-`setPointColor(AirlineSchemes.primaryColor(...))` gesetzt —,
-weißer Ring, Kontrasttext, in der Vollansicht **kein Punkt** darunter; die Dashboard-Kachel
-nutzt inzwischen die separate GL-Preview (`GlobePreviewView`, siehe oben) und zeichnet gar
-keine Badges;
-stark vernetzte zuletzt oben via `connections`, damit Hubs bei Überlappung oben liegen).
-Tippt man einen Code an, treten die nicht mit ihm verbundenen gräulich zurück und werden stark
-gedimmt (`Content.reached` über `MapSelection.connected`, Deckkraft `MUTED_BADGE_*_ALPHA`), die
-verbundenen werden fett betont und liegen in der Zeichenreihenfolge über allen anderen
-(gräulich → betont → ausgewählt), der ausgewählte bekommt einen Akzent-Außenrahmen.
-**Einheitliche Karten-Farbregel für alle Karten der App** (Weltkugel, 2D-Weltkarte,
-`RouteMiniMapView`, `CountryRouteMapView`, `LayoverCountryMapView`): Dreilettercode-Badges /
-Flughafenpunkte immer in der **Primärfarbe** des aktiven Schemas
-(`AirlineSchemes.primaryColor`), Flugrouten, Spuren und Flugzeuge immer in der
-**Akzentfarbe** (`AirlineSchemes.accentColor`, bei LH `#FF996800`). **Beschriftungsstufen je Zoom** (`GlobeView.labelTier`, Zoom-Knopf =
-Faktor 1,6): ab ca. 3× Plus (Maßstab erstmals 500 km, `ZOOM_COUNTRY_LABELS`) Ländernamen
-(`CountryShapes.Country.nameDe/nameEn` am Label-Anker, große Länder zuerst) und Hauptstädte
-(**unterstrichen** wie auf der Weltkarte); ab ca. 5× Plus (`ZOOM_CITIES`, Maßstab ~1.250 km)
-zusätzlich die größten Städte (Rang 0); ab ca. 7× Plus (Maßstab ~160 km,
-`ZOOM_MORE_CITIES`) **alle Großstädte des Assets (Rang bis 3)** – nur die
-tatsächlich auf dem Bildschirm liegenden zählen gegen `CITY_LABEL_MAX_MORE`. Kollision
-über `LabelCollision` (die Badge-Flächen sind reserviert, max. 3 Ausweichzeilen), getestet
-in `GlobeViewTest`. Zeichenreihenfolge in `onDraw`: erst Länder-/Städtenamen (Badge-Flächen in
-der Kollision reserviert), dann die Routen (und die Layover-Spuren während der Animation), zuletzt
-die Badges obendrauf — die Dreilettercodes liegen also über allem, auch über den Routen (wie die
-Quelle der Linie, ohne Punkt darunter).
-`GlobeView.metersPerPixel(centerLatRad, radiusPx)` liefert den Maßstab (getestet in
-`GlobeViewTest`). Bisher genutzt von der Kachel und der Seite; die Rubbelkarte
-(`RubbelkarteView`) bleibt vorerst unverändert und kann später auf `GlobeView` migrieren.
- damit das Drehen in der kleinen Kachel flüssig bleibt, dezimiert `GlobeView` im
-Vorschau-Modus (nicht interaktiv) die Ringe auf `PREVIEW_RING_POINTS` bzw. Routen auf
-`PREVIEW_ROUTE_POINTS` Punkte, merged Land/Routen/Punkte in je einen Path (ein
-`drawPath` statt hunderter Aufrufe) und cached den Schatten-Shader. Die Eigendrehung
-der Kachel läuft im VSync-Takt (`postOnAnimation`/Choreographer statt festem 33-ms-Timer),
-und `scheduleRebuild` merkt sich während eines laufenden Aufbaus einen Nachbau
-(`rebuildPending`) – sonst gingen Drehwinkel verloren und die Kugel ruckelte. Im
-interaktiven Modus werden die Ringe außerdem zoom-abhängig dezimiert
-(`GeoMath.ringPointBudget`, ~2 px Punktabstand, globales Kontingent `MAX_BUILD_POINTS`)
-und Länder ganz auf der Rückseite oder ganz außerhalb des Bildschirms vorher
-ausgeblendet; dasselbe macht `RubbelkarteView` (`ganzHinten`/`dezimiereRinge`).
-Wichtig für korrekte Flächen: Die Dezimierung arbeitet mit **Douglas-Peucker in
-entrollten lon/lat-Koordinaten** bei bildschirmbezogener Toleranz
-(`GeoMath.decimateUnitsDp`/`decimateUnitsSafe`, epsRad = spacingPx/radius → Fehler
-höchstens ~2 px). Eine gleichmäßige Schritt-Dezimierung erzeugte lange Sehnen quer
-durch konkave Länder (sichtbare Fehlflächen mit geraden Kanten, z. B. Mali/Oman).
-Zusätzlich selbstschnittfrei (`selfIntersects` – bei einer Schlaufe bleibt mehr
-Detail erhalten), denn eine Figuren-acht im Ring würde bei der Füllung ein Loch in
-die Länderfläche reißen. **Gemeinsame Grenzen lückenlos** (`tools/build_country_shapes.py`
-`compute_shared_keys` + `CountryShapes.Country.sharedMasks` / `StateShapes.State.sharedMasks`):
-Natural Earth speichert gemeinsame Grenzen bit-identisch in beiden Ländern; der Builder zählt
-die Vertices (1/1440°-int32-Schlüssel) über alle Länder/Staaten und fügt die in ≥2 Einheiten
-vorkommenden nach der Dezimierung wieder ein (`merged_keys`), und der Parser baut pro Ring eine
-`sharedMasks`-Maske. Die Runtime-Dezimierung (`GeoMath.decimateUnitsSafe(units, eps, forceKeep)`)
-hält diese Punkte fest – sonst würde DP die gemeinsame Grenze in jedem Land anders vereinfachen
-und zwischen den Länderflächen klafften Lücken bzw. die Grenzlinie käme doppelt mit Versatz
-(beobachtet z. B. DE/PL, BR/AR). Getestet in `CountryShapesTest.sharedMasks_…`,
-`StateShapesTest.sharedMasks_…` und `GeoMathDecimateTest.decimateUnitsSafe_forceKeep…`. Das globale Kontingent `MAX_BUILD_POINTS` wird bei
-Überschreitung über die Toleranz für ALLE Ringe skaliert (nie einzelne Länder auf
-wenige Punkte drücken). Das Bildschirm-Culling projiziert die Bounding-Box-**Ecken**, weil die
-Projektion nahe am Horizont stärker dehnt als `diagRad*radius` – sonst würde ein
-Land am Rand abgeschnitten (`GlobeView.build`). Die Landfüllung zeichnet `GlobeView`
-interaktiv **pro Ring einen eigenen Pfad** (`Built.landPaths`, nur die Kachel-Vorschau
-nimmt den gemergten Pfad): Die Horizont-Randslivers verschiedener Ringe überlappen
-sich am Kugelrand, und in einem gemergten Pfad löscht die Füllregel die Überlappung
-gegenseitig aus (Löcher am Rand bei Weitwinkel). `RubbelkarteView` füllt pro Land mit
-**WINDING** (Default): Enklaven-Lochringe sind gegenläufig orientiert und bleiben Löcher,
-Randslivers gleicher Orientierung addieren sich statt zu löschen. Die Horizontbögen
-(`appendHorizonArc`) werden mit **pixelbasierter** Schrittweite gezeichnet (~2 dp),
-sonst ist der Kugelrand bei großer Kugel eckig. Beim Punkt-Kontingent
-(`MAX_BUILD_POINTS`) wird **proportional über alle Ringe skaliert**
-(`MIN_RING_POINTS` als Untergrenze) – nie einzelne Länder (alphabetisch spät wie
-TR/SD) auf 4 Punkte zwingen, das ergäbe Trapezoide statt Umriss. Getestet in
-`GeoMathDecimateTest`. Zoom-Max
-`ZOOM_MAX` = 280 (kurze Bildschirmseite ≈ 50 km am Äquator); Routenbögen haben 96
-Punkte (`GlobeRoutes.arcUnits`).
-
-**Routenbogen (GlobeView):** werden per **Winkel-Subsampling** dezimiert
-(`GeoMath.subsampleUnitsMaxSegment`, max. Segmentwinkel = clamp(epsRad, 0.02, 0.25),
-pro Bogen gecacht in `GlobeView.arcCache`) – nicht per Douglas-Peucker: DP erzeugt
-Sehnen bis sqrt(8·eps) (am Rand der Kachel bis ~36°), die sichtbar durchs Land
-schneiden statt dem Kugelrand zu folgen (Glitch in der Dashboard-Kachel). Interaktiv
-zeichnet `GlobeView` Füllung und Grenze pro Land aus demselben Pfad (`Built.landPaths`,
-`landStroke` nur in der Kachel-Vorschau) – spart eine komplette Punkt-Kopie pro Bild.
-
-**Pfad-Aufbau ohne Mehrfach-Kopien:** Pro Drehwinkel wird jeder Punkt nur EINMAL
-nativ in den Ziel-Pfad geschrieben: `GlobeView.appendRingPath` hängt Ringe direkt an
-den Land-Pfad an (pro Land einer, `Built.landPaths`, WINDING) und Routen direkt an
-`routePath`; `RubbelkarteView.globeRings` schreibt ebenso direkt in den Land-Pfad
-(kein `runPath`-Zwischenpuffer mehr). **Nie alle Länder in einen globalen Pfad
-mergen**: Am Horizont überlappen sich die Rand-Slivers benachbarter Länder, und
-gegenläufig orientierte Slivers löschen sich bei WINDING in einem globalen Pfad
-gegenseitig aus (Löcher am Kugelrand, z. B. Kanada/Alaska – in der Python-Emulation
-verifiziert). Pro Land heben sich nur die eigenen Enklaven-Lochringe auf.
-measureText pro Beschriftung pro Bild ist über einen ConcurrentHashMap-Cache
-(`cachedTextWidth`) gecacht, ebenso die vorsortierten Länder/Städte in
-`GlobeView.Content`.
-
-**Flüssigkeit beim Drehen (GlobeView + RubbelkarteView):** Die teuerste Stelle pro
-Neuaufbau war die Douglas-Peucker-Dekomierung aller sichtbaren Ringe – bei jedem
-Frame der Drehung komplett neu gerechnet, obwohl sich weder Ring noch Toleranz
-ändert. Beide Views cachen die dezimierten Ringe deshalb je Ring (IdentityHashMap)
-und quantisierter Toleranzstufe (`epsBucket`, Faktor ~1,19; `DECIMATE_CACHE_MAX_POINTS`
-~400k Punkte, dann Cache-Reset). Während einer Bewegung (Finger/Fling/Eigendrehung)
-laufen außerdem niedriger LOD (`gestureActive`/`autoRotateActive`: 4 dp statt 2 dp
-Toleranz, Kontingent `MAX_BUILD_POINTS_GESTURE` = 120k statt `MAX_BUILD_POINTS` =
-200k); nach Ende der Bewegung wird mit voller Qualität nachgebaut. In der
-Kachel-Vorschau wird die Landfüllung als ein gemergter Pfad gezeichnet
-(`Built.landPreview`) und die pro-Land-Pfade (`Built.landPaths`) werden gar nicht
-erst aufgebaut; interaktiv füllt `GlobeView` pro Land einen eigenen Pfad (WINDING).
-
-Ein Tipp auf die Kachel öffnet die Seite `nav_globe` (`GlobeFragment`, `fragment_globe.xml`,
-Action `action_dashboard_to_globe`; `MainActivity` blendet wie bei der Weltkarte die
-Navigationsleiste aus): große bedienbare Kugel mit allen Flugverbindungen – **wie die
-Weltkarte** mit Dreilettercodes, gleichem Filter-Dialog (`sheet_map_filter.xml`,
-gemeinsames `MapFilter` in `MapFilter.kt`), gleichen Knöpfen (Zurück, Filter, Filter-Reset,
-Zoom +/−/Reset; der **Filter-Reset-Knopf sitzt unter dem Filter-Knopf** (vertikale Spalte
-`filter_buttons`) und trägt das klare X-Symbol `ic_filter_reset`) und der Layover-Animation
-(`LayoverAnimation`, Spuren-Knopf `btn_layover_trails` mit Hinweis-Popup; während der
-Animation sind die statischen Linien ausgeblendet, `GlobeView` zeichnet die Spuren/Flugzeuge
-selbst). Die **Stats-Karte sitzt mittig oben, vertikal zentriert zu den 48-dp-Knöpfen**
-(`alignStatsCardToButtons`), der **Maßstab unten links mit fixierter linker Kante bündig zum
-Zurück-Pfeil (8 dp), wächst nach rechts, ohne Hintergrund-Box**, auf Höhe des untersten
-Zoom-Knopfes rechts (`GlobeScaleBarView`, `scale_bar`, folgt dem Kugel-Zoom über
-`onStateChanged`).
-
-**2D/3D-Wechsel:** Unter dem Reset-Knopf der Kugel-Seite liegt der Text-Knopf **„2D“**
-(`btn_toggle_2d`, `action_globe_to_world_map`): Er öffnet die bekannte 2D-Weltkarte
-(`nav_world_map`) **immer im Querformat** (`MapFilter.ARG_FORCE_LANDSCAPE` →
-`SCREEN_ORIENTATION_SENSOR_LANDSCAPE`) und übergibt den aktiven Filter
-(`MapFilter.writeTo`/`fromBundle`). Auf der 2D-Karte steht unter dem Reset-Knopf der Knopf
-**„3D“** (`btn_toggle_3d`, `action_world_map_to_globe`) und führt zurück zur
-Kugel – ebenfalls mit Filterübergabe. Einen Orientierungs-Knopf gibt es auf der 2D-Karte
-nicht mehr (`btn_rotate` entfernt; die 2D-Karte ist über die Kugel sowieso immer im
-Querformat). Beim 2D/3D-Wechsel dreht die Activity wegen `forceLandscape` ggf. das Display
-(Manifest ohne `configChanges` → Recreate); `GlobeView.scheduleRebuild` fängt die dabei
-mögliche `RejectedExecutionException` ab.
-Laden darf kurz dauern: bis dahin liegt `loading_overlay` über der Kugel. Tippen auf einen
-Flughafen-Punkt wählt ihn aus (`MapSelection.touches`) und zeigt die Stats-Karte mit
-„Einträge anzeigen“ (`action_globe_to_entries` mit `airportFilter`). Routenberechnung
-getestet in `GlobeRoutesTest`.
-
-**3D-Detailkugel (WorldWindKotlin):** Der Tap auf die Dashboard-Preview-Kugel öffnet
-`nav_globe_ww` (`GlobeWorldWindFragment`, `fragment_globe_worldwind.xml`, Action
-`action_dashboard_to_globe` zeigt darauf; `MainActivity` blendet wie bei `nav_globe` die
-Navigationsleiste aus). Basis ist `earth.worldwind:worldwind-android:2.0.0` (Apache-2.0,
-gepinnt in `gradle/libs.versions.toml` — ab 2.0.3 ist die Lib mit Kotlin 2.4 gebaut, deren
-Metadaten der AGP-9.4-Compiler (Kotlin 2.2.0) nicht lesen kann; 2.0.0 nutzt Kotlin 2.3).
-Oberflaechentextur der Detailansicht ist die **reine Ozean-Variante**
-`assets/globe/earth_2048_plain.png` (`tools/build_globe_texture.py` schreibt beide Varianten;
-Land und gebakte Grenzen waeren beim Zoomen verpixelt und wuerden von den Vektorlinien
-abweichen) — die Preview nutzt `earth_2048.png` mit Land + gebakten Grenzen, weil sie klein
-bleibt und keine Vektoren zeichnet. In der Detailansicht kommen Land und Grenzen vollstaendig
-als Vektoren (siehe naechster Absatz), damit Kueste und Grenzlinie auf jeder Zoomstufe
-deckungsgleich und gestochen scharf sind.
-Dazu `coreLibraryDesugaring` mit `desugar_jdk_libs:2.1.5` (von WWK verlangt) und
-`tools:replace="android:allowBackup"` im Manifest (Konflikt mit der WWK-Transitiven
-mil-sym-android). WWK 2.0 nutzt `Angle`-Value-Classen für Winkel (`Angle.fromDegrees`),
-`Sector(minLat, maxLat, minLon, maxLon)` und `ShapeAttributes`-Properties mit `is`-Prefix
-(`isDrawInterior` …). Inhalt: die Ozean-Textur als `SurfaceImage`
-über `Sector(Angle.NEG90, Angle.POS90, Angle.NEG180, Angle.POS180)`, darüber die
-**Land-Polygone und Ländergrenzen als Vektoren direkt aus `country_shapes.bin`**
-(`GlobeWorldWindShapes.kt` + reine Geometrie in `GlobeCountryGeometry.kt`, im
-Lade-Thread gebaut, dann als `RenderableLayer` auf dem UI-Thread eingehängt) —
-NICHT über GeoJSON-Assets: zwei GeoJSON-Dateien (9 MiB Text) haben den Heap beim
-Parsen plus ersten Frame über das Wachstums-Limit getrieben (OutOfMemoryError in
-`Path.makeDrawable`, Crash ca. 10–20 s nach dem Öffnen). Aus dem Binärformat
-(2 MiB, wird von Rubbelkarte/2D-Karte ohnehin gecacht) bekommt jedes Land: Land
-pro Polygon (Aussenringe nach **CCW normalisiert** — in `country_shapes.bin` sind
-sie CW, Enklaven wie Lesotho als **Interior-Ringe (CW)** via `Polygon.addBoundary`;
-Datumslinien-Kreuzung (nur Antarktis) gesplittet und entlang des Meridians
-geschlossen) und die Grenzen pro Ring als `Path` (an der Datumslinie gesplittet,
-Segmente > 100 km gekappt). Land und Grenzen teilen dieselben Vertices, damit
-Landkante und Grenzlinie deckungsgleich liegen. Höhe 0 mit `altitudeMode =
-CLAMP_TO_GROUND` und `isFollowTerrain = true` = **Surface-Shapes**: WWK tessellert
-sie im lat/lon-Raum mit eigenem Antimeridian/Pole-Splitter (robust für sehr große
-Länder) und mit Surface-LoD (bei Weitwinkel automatisch weniger Punkte pro Frame —
-Performance, besonders im Emulator mit SwiftShader; beim Zoomen volle Auflösung).
-Sie zeichnen in derselben SURFACE-Gruppe wie die Ozean-Textur (`SurfaceImage`,
-zOrder 0) mit `zOrder = 0.5` (Land) bzw. `1.0` (Grenzen) — sauber über der Textur,
-deterministisch ohne Z-Fighting; Land gefüllt in `LAND_COLOR` 0xFF42586E = LAND
-(66,88,110) der Textur-Palette, Grenzen `outlineWidth = 1.5f` (~2 px) in
-`BORDER_COLOR` 0xFFC9DDF0, und die
-Flugverbindungen als `Path`-Renderables
-(`PathType.GREAT_CIRCLE`, Akzentfarbe, 5 km über Grund) — gerechnet aus
-`DashboardStats.dashboardEntries` über
-`GlobeRoutes.compute` auf einem Hintergrund-Thread; Flughäfen als Dreilettercode-**Badges**
-(`Placemark` mit pro Code gezeichneter Pill-Bitmap: Primärfarbe, weisser Ring, Kontrasttext;
-`imageScaleX/Y = 1.0` = natürliche Bitmap-px, gecacht in `badgeCache` je Code+Modus). Die Badges
-sind **kompakter** als auf der 2D-Karte (Text 10 dp, `BADGE_TEXT_DP`), weil die Detailseite alle
-angeflogenen Flughäfen auf einmal zeigt, und liegen **immer über den Fluglinien**: `isAlwaysOnTop`
-zeichnet die Badges nach allen Routen (WWK sortiert Shape-Drawables sonst nach Kameradistanz) und
-die Label-Höhe 6 km > Routen-Höhe 5 km (`LABEL_ALTITUDE_M`/`ROUTE_ALTITUDE_M`) gewinnt den
-Depth-Test – die sichtbare Pill überdeckt so jede Linie. Bei Überlappung liegen
-Badges mit **mehr Verbindungen oben** (Einfügereihenfolge aufsteigend nach Vernetzungsgrad,
-gedimmt → normal → ausgewählter zuletzt, wie auf der Canvas-Kugel; bei `isAlwaysOnTop` entscheidet
-die Einfügung, weil alle dieselbe Sortdistanz 0 tragen).
-Grenzen: WWK extrudiert Linien als Triangle-Strips in Pixeln (`outlineWidth + 0.5`),
-deshalb `outlineWidth = 1.5f` (~2 px) in deckendem Hellblau (`BORDER_COLOR` 0xFFC9DDF0);
-Routen `outlineWidth = 3.0f` (~3.5 px). Land-Polygone: `isDrawInterior = true`,
-`interiorColor = LAND_COLOR`, `isDrawOutline = false`, `CLAMP_TO_GROUND` (Surface-Shape,
-Höhe 0, zOrder 0.5) — in der SURFACE-Gruppe über der Ozean-Textur (zOrder 0), unter den
-Grenzen (zOrder 1.0).
-Anfangsansicht wie die Preview: **Äquator mittig** (Kamera-Breite 0°),
-Homebase-Länge zentriert, Kugel füllt die Bildschirmbreite bis auf 16 dp Rand je Seite
-(`fitToWidthIfNeeded`). Zoom-Knöpfe teilen/multiplizieren die Kamerahöhe um 1.6 (wie die alte
-Kugel), Reset stellt die Anfangsansicht wieder her. Reiner Tap auf die Kugel zoomt **nicht**:
-`NoTapZoomController` (Subklasse von `BasicWorldWindowController`) stellt die Kamera bei Tap
-ohne Fingerweg (< 10 px, nie Multitouch) aus dem Snapshot von ACTION_DOWN wieder her und
-cancelt laufende goTo-Animationen; derselbe Tap meldet sich über `onTap` ans Fragment, das per
-`worldWindow.pickAsync` den getroffenen Badge auflöst (`pickDelegate` = Dreilettercode) und den
-Flughafen **auswählt** (erneuter Tap hebt auf): nur seine Verbindungen bleiben als Linien stehen
-(`MapSelection.touches`), die nicht verbundenen Badges werden **stark gedimmt**
-(`BadgeMode.MUTED`, Deckkraft wie `MUTED_BADGE_*_ALPHA` auf der Canvas-Kugel), der ausgewählte
-bekommt einen **Akzent-Rahmen** (`BadgeMode.SELECTED`), die Stats-Karte zählt nur seine Flüge
-(`world_map_filter_stats`). Gleiche Knöpfe wie die alte Kugelseite
-(`fragment_globe_worldwind.xml`: Zurück, Filter + Filter-Reset, Zoom +/−/Reset, 2D-Wechsel
-über `action_globe_ww_to_world_map`), gleicher Filter-Dialog via `MapFilterSheet`
-(`sheet_map_filter.xml`), Stats-Karte oben mittig („x Flüge · y Routen · z Flughäfen"),
-Insets wie bei `GlobeFragment.applyInsets` (Zurück/Filter unter die Statusleiste).
-Gesten (Drehen/Zoomen) macht der eingebaute `BasicWorldWindowController`. Lebenszyklus:
-Fragment ruft `worldWindow.onPause()`/`onResume()` in onPause/onResume. Assets geprüft von
-`GlobeTextureAssetTest` (Texturen); die Vektor-Geometrie kommt aus `country_shapes.bin`
-(geprüft von `CountryShapesTest` und `GlobeCountryGeometryTest`).
-**Ladebildschirm:** `loading_overlay` deckt die Kugel ab, bis alles geladen und gecacht ist:
-Textur (`detailTextureBitmap`), Land/Grenzen (`GlobeWorldWindShapes` aus
-`country_shapes.bin` via `CountryShapes.load`) sowie Routen/Badges werden im
-Hintergrund-Thread gebaut; erst danach hängt `render()` auf dem UI-Thread die fertigen
-Layer ein und ruft `requestRedraw()` (View-Zugriff nur auf dem UI-Thread, sonst
-`CalledFromWrongThreadException`). Ausgeblendet wird das Overlay in `maybeHideLoading()`
-aber erst, wenn `bordersReady` gesetzt ist UND das erste **sichtbare** Frame mit Land und
-Grenzen tatsächlich präsentiert wurde: Dazu dienen drei Warm-up-Runden
-(`warmUpGlobe()`: `requestRedraw()` + `worldWindow.pickAsync(1f,1f).await()` x3, nach einem
-Warten auf den Viewport – ohne Surface liefert `pickAsync` sofort ein fertiges Deferred).
-Ein Pick rendert ein komplettes Frame inkl. der Land-Polygone und Grenz-Pfade auf dem
-GL-Thread und lädt dabei die Puffer hoch, aber sein Deferred kompletiert in
-`Frame.recycle()` noch VOR dem sichtbaren Frame im selben `onDrawFrame`; der GL-Thread
-arbeitet `onDrawFrame` strikt sequentiell ab, sodass erst nach der dritten Runde das
-sichtbare Frame mit Land+Grenzen garantiert gezeichnet und via swapBuffers getauscht ist.
-Das erste Frame mit allen Vektor-Daten ist teuer (einmalige Tessellation/Puffer-Uploads +
-Rasterung, im Emulator mit SwiftShader Sekunden), und ohne Warm-up sähe man nach dem Laden
-die Kugel ohne Grenzen, während das Frame noch zeichnet. So erscheinen die Grenzen nicht
-mehr nach und nach, sondern komplett auf einen Schlag. **Absturzhärtung:** Alle
-Hintergrund-Arbeit fängt `Throwable` (nicht nur `Exception`) — ein `OutOfMemoryError` im
-Lade-Thread darf die App nicht über den Default-UncaughtExceptionHandler abstürzen lassen;
-im Lade-Thread rendert der Catch-Block stattdessen ein leeres `GlobeRoutes.Result`, damit
-das Lade-Overlay nicht stehen bleibt. Auch `onGlobeTap` und das Warm-up sind komplett in
-`try/catch (Throwable)` gewickelt.
-
-Die Dashboard-Preview (`GlobePreviewView`) richtet ihre Anfangsdrehung auf die **Homebase**
-aus (`setFocusLongitude`, Drehwinkel 90° − lon; `FirstFragment` liest `Homebase.current` +
-`AirportData.location`) und zeichnet zusätzlich die gefilterten Routen als Linien in der
-Akzentfarbe und die Airports als **weisse Punkte** (`setFlightData` mit
-`GlobeRoutes.compute` aus `FirstFragment.refresh`, im Snapshot gecacht; GL_LINES/GL_POINTS
-mit `OVERLAY_RADIUS` 1.004 gegen Z-Fighting, Linien-/Punktbreite an
-`GL_ALIASED_*_RANGE` des Geräts geclampt). Die Textur liegt um **180° in der Länge versetzt**
-(equirektangular, u = meshLon/360 mit u = 0 = −180°), deshalb werden Routen/Punkte vor dem
-Einzeichnen ins Mesh um 180° gedreht (`GlobeSphere.offsetLon180`/`airportUnit`, x/y negiert) –
-sonst erschienen die Linien auf der gegenüberliegenden Erdhälfte. Drehrichtung: gegen den
-Uhrzeigersinn (`rotationRad -= speed * dt` in `GlobeRenderer.onDrawFrame`).
+Die **Rubbelkarte** nutzt dieselbe `WorldGlobeView` im Scratch-Modus (`RubbelkarteFragment`), siehe
+Abschnitt oben. Die 2D-Weltkarte (`nav_world_map`) bleibt eine eigene osmdroid-Seite.
 
 ## Weltkarte – Layover-Animation und Filter-Zurücksetzen
 

@@ -26,8 +26,8 @@ android {
         // Muss zum GitHub-Release passen. versionCode MUSS bei jedem Release
         // steigen, sonst erkennt Obtainium kein Update (oder Android blockt
         // es als Downgrade).
-        versionCode = 54
-        versionName = "0.0.54"
+        versionCode = 55
+        versionName = "0.0.55"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -59,8 +59,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
-        // WorldWindKotlin (worldwind-android) braucht Core Library Desugaring.
-        isCoreLibraryDesugaringEnabled = true
     }
     buildFeatures {
         buildConfig = true
@@ -90,9 +88,6 @@ dependencies {
     // Scannen (ZXingScannerView) beim Import.
     implementation(libs.zxing.core)
     implementation(libs.zxing.android.embedded)
-    // 3D-Weltkugel der Detailansicht (WorldWindKotlin, Apache-2.0).
-    implementation(libs.worldwind.android)
-    coreLibraryDesugaring(libs.android.desugar)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)

@@ -4,6 +4,7 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.res.Configuration
+import android.graphics.Color
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.LayoutInflater
@@ -13,8 +14,11 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.fragment.app.FragmentManager
 import androidx.navigation.fragment.findNavController
+import com.google.android.material.color.MaterialColors
 import com.highfly.logbook.databinding.FragmentRubbelkarteBinding
 import com.highfly.logbook.databinding.ItemContinentTileBinding
+import com.highfly.logbook.worldglobe.CityLabel
+import com.highfly.logbook.worldglobe.GlobeLabels
 import java.text.NumberFormat
 import kotlin.math.roundToInt
 
@@ -48,7 +52,7 @@ import kotlin.math.roundToInt
  * mit Hauptstadt. Darüber bleibt die Kugel sichtbar; die Kachelzeile wird
  * dabei ausgeblendet, damit die Kugel oben nicht auf einen schmalen Streifen
  * schrumpft. Schließt der Nutzer die Seite wieder, zeigt die Kugel die Welt
- * wie am Anfang ([RubbelkarteView.resetToWorld]). Das Auge je Zeile (rechts von der Flagge,
+ * wie am Anfang ([com.highfly.logbook.worldglobe.WorldGlobeView.resetToWorld]). Das Auge je Zeile (rechts von der Flagge,
  * links vom Namen) zoomt auf das einzelne Land bzw. den Staat und hebt dessen
  * Grenzen auf der Kugel hervor.
  *
@@ -70,6 +74,9 @@ class RubbelkarteFragment : LogbookFragment(), BackPressAware, MapZoomHost, Page
 
     /** Städte für die Hauptstädte der Länder, siehe [capitalOfCountry]. */
     private var cities: List<MapCity> = emptyList()
+
+    /** Orts-Labels (Hauptstädte/Städte) für die Kugel-Beschriftung. */
+    private var globeLabels: List<CityLabel> = emptyList()
 
     /**
      * Steht, während [openPage] den Child-Backstack poppt, damit der
@@ -135,7 +142,13 @@ class RubbelkarteFragment : LogbookFragment(), BackPressAware, MapZoomHost, Page
 
     override fun onResume() {
         super.onResume()
+        _binding?.rubbelkarte?.onResume()
         refresh()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        _binding?.rubbelkarte?.onPause()
     }
 
     private fun refresh() {
@@ -167,9 +180,11 @@ class RubbelkarteFragment : LogbookFragment(), BackPressAware, MapZoomHost, Page
             // Fehlt das Asset oder ist es unlesbar, bleibt die Karte leer. Das
             // ist im Bild nicht von einer noch leeren Karte zu unterscheiden,
             // deshalb wird der Fehler hier ausgewiesen.
-            val shapes = CountryShapes.load(appContext)
+            // Die Rubbelkarte nutzt dieselbe Auflösung wie die Detail-Kugel.
+            val shapes = CountryShapes.load(appContext, CountryShapes.ASSET_80M)
             val states = StateShapes.load(appContext)
             val cities = MapCities.load(appContext)
+            val globeLabels = GlobeLabels.load(appContext)
             // Die Kacheln brauchen dieselbe Länderliste wie die Karte, sonst
             // wäre die Summe ihrer Nenner eine andere als die Zahl der Länder
             // auf der Länderliste. Dasselbe gilt für den Balken darüber.
@@ -183,6 +198,7 @@ class RubbelkarteFragment : LogbookFragment(), BackPressAware, MapZoomHost, Page
                     this.shapes = shapes
                     this.stateShapes = states
                     this.cities = cities
+                    this.globeLabels = globeLabels
                     this.stateSummary = stateSummary
                     render(
                         marked, tiles, world,
@@ -222,12 +238,34 @@ class RubbelkarteFragment : LogbookFragment(), BackPressAware, MapZoomHost, Page
         }
 
         applyMapArea()
-        binding.rubbelkarte.setContent(
-            summary.countries.toSet(),
-            summary.airports,
-            RubbelkarteView.StateContent(stateSummary.states, stateSummary.countries)
+        // Die Kugel zeichnet die Rubbelkarte im Scratch-Modus: besuchte Länder
+        // in der Akzentfarbe des aktiven Schemas (statt Braun), dazu Staaten,
+        // Airport-Punkte, Hervorhebung und Hauptstadt-Marker.
+        val globe = binding.rubbelkarte
+        globe.setScratchMode(true)
+        globe.setCountries(shapes)
+        globe.setCityLabels(globeLabels, useGermanNames())
+        // Akzentfarbe der Karte ([AirlineSchemes.mapAccentColor]: beim LH-Schema
+        // das LH-Gold #FFAD00, nicht das Theme-colorPrimary in Braunton) -
+        // besuchte Länder und Hauptstadt-Marker sollen dieselbe Akzentfarbe
+        // tragen wie Balken und Kacheln.
+        val accent = AirlineSchemes.mapAccentColor(requireContext())
+        val primary = AirlineSchemes.primaryColor(requireContext())
+        val outline = MaterialColors.getColor(
+            globe, com.google.android.material.R.attr.colorOutlineVariant
         )
-        binding.rubbelkarte.contentDescription =
+        // Airport-Punkte wie bisher: beim LH-Schema in der Primärfarbe, sonst
+        // in der Akzentfarbe.
+        val lhAktiv = Settings.getAccentColor(requireContext()) == AirlineSchemes.LH_KEY
+        globe.setScratchColors(accent, primary, outline, if (lhAktiv) primary else accent)
+        globe.setScratchContent(
+            summary.countries.toSet(),
+            stateSummary.states,
+            stateSummary.countries,
+            stateShapes,
+            summary.airports
+        )
+        globe.contentDescription =
             getString(R.string.rubbelkarte_map_desc, summary.countries.size)
 
         binding.rubbelkarte.visibility = View.VISIBLE
@@ -255,6 +293,11 @@ class RubbelkarteFragment : LogbookFragment(), BackPressAware, MapZoomHost, Page
         binding.tvRubbelkarteProgressLabel.text = getString(
             R.string.rubbelkarte_progress_label, progress.visited, progress.total
         )
+        // Balken und Prozent in der Akzentfarbe der Karte - nicht in
+        // ?attr/colorPrimary, das beim LH-Schema der Braunton wäre.
+        val accent = AirlineSchemes.mapAccentColor(requireContext())
+        binding.tvRubbelkarteProgressPercent.setTextColor(accent)
+        binding.progressRubbelkarteWorld.setIndicatorColor(accent)
         binding.tvRubbelkarteProgressPercent.text = formatPercent(progress.fraction)
         binding.progressRubbelkarteWorld.setProgressCompat(
             (progress.fraction * PERCENT_MAX).toInt(), true
@@ -399,6 +442,10 @@ class RubbelkarteFragment : LogbookFragment(), BackPressAware, MapZoomHost, Page
      */
     private fun bindTile(view: View, item: TileUi) {
         val tile = ItemContinentTileBinding.bind(view)
+        // Name und Zahl in Weiss, nur der Ring in der Kachel trägt die
+        // Akzentfarbe der Karte (im Layout steht nur ?attr/colorPrimary).
+        tile.tvContinentName.setTextColor(Color.WHITE)
+        tile.tvContinentCount.setTextColor(Color.WHITE)
         tile.tvContinentName.text = item.title
         tile.tvContinentCount.text =
             getString(R.string.rubbelkarte_continent_count, item.visited, item.total)

@@ -98,6 +98,31 @@ class MapFocusTest {
     }
 
     @Test
+    fun forCountry_zoomtNaeherAlsDieRegionsKachel() {
+        // Auge auf ein Land (forCountry): gleicher Zoom-Faktor FIT_FOCUS > 1,
+        // also stärker heran als der Kachel-Zoom mit FIT = 1.0.
+        val ring = listOf(floatArrayOf(5f, 47f, 15f, 47f, 15f, 55f, 5f, 55f)) // (lon, lat)
+        val c = country("DE", 51.0, 10.0, ring = ring)
+        val span = MapFocus.spanAround(
+            51.0, 10.0,
+            listOf(47.0 to 5.0, 47.0 to 15.0, 55.0 to 15.0, 55.0 to 5.0)
+        )
+        val focus = MapFocus.forCountry(c)
+        // Exakt der Zoom mit FIT_FOCUS (1.3) ...
+        assertEquals(MapFocus.zoomForSpan(span, 1.3), focus.zoom, 1e-3f)
+        // ... und deutlich stärker als mit dem Regions-FIT von 1.0.
+        assertTrue(focus.zoom > MapFocus.zoomForSpan(span) * 1.2f)
+    }
+
+    @Test
+    fun forState_zoomtNaeherAlsDieRegionsKachel() {
+        val s = state("DE-BY", "DE", 48.8, 11.5)
+        // Anker ohne Ring: minimale Ausdehnung, der Zoom landet am ZOOM_MAX-Anschlag.
+        val focus = MapFocus.forState(s)
+        assertEquals(RubbelkarteView.ZOOM_MAX, focus.zoom, 1e-4f)
+    }
+
+    @Test
     fun forStates_mitteltUeberDieStaatenanker() {
         val states = listOf(
             state("US-CA", "US", 37.0, -119.0),

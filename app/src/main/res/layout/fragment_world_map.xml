@@ -170,28 +170,6 @@
                 app:srcCompat="@drawable/ic_zoom_out_expand"
                 app:tint="?attr/colorOnSurface" />
         </FrameLayout>
-
-        <!-- Wechselt zurück zur Weltkugel (3D); wird über die Kugel-Seite
-             im Querformat geöffnet, dann steht hier „3D“. Rückt an die
-             Stelle des früheren Orientierungs-Knopfes. -->
-        <FrameLayout
-            android:id="@+id/btn_toggle_3d"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginTop="4dp"
-            android:background="@drawable/bg_icon_button"
-            android:clickable="true"
-            android:focusable="true">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:text="@string/globe_toggle_3d"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-        </FrameLayout>
     </LinearLayout>
 
     <!-- Spuren-Knopf der Layover-Animation: linksbündig am linken Rand, auf

@@ -13,14 +13,9 @@
         android:glEsVersion="0x00020000"
         android:required="false" />
 
-    <!-- largeHeap: Die 3D-Detailkugel (WorldWindKotlin) tessellert im ersten Frame
-         alle Land-Polygone/Grenz-Pfade auf einmal (ein Polygon allein kann dabei
-         ~35 MB allozieren) - mit normalem Heap (192 MB) gab das einen OutOfMemoryError. -->
     <application
         android:name=".LogbookApplication"
         android:allowBackup="true"
-        tools:replace="android:allowBackup"
-        android:largeHeap="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"

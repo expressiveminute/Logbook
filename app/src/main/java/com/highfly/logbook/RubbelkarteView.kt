@@ -187,10 +187,12 @@ class RubbelkarteView @JvmOverloads constructor(
          * man weit genug hineinzoomt, sind einzelne Städte mehr als ein Punkt.
          * Ohne diesen Zoombereich wären beide Beschriftungen unerreichbar.
          * ZOOM_MAX ist bewusst großzügig gewählt, damit man deutlich näher an
-         * einzelne Länder heranzoomen kann als früher.
+         * einzelne Länder heranzoomen kann als früher - das Auge auf ein Land
+         * bzw. einen Staat ([MapFocus.forCountry]/[forState], FIT_FOCUS > 1)
+         * landet sonst an diesem Anschlag und käme nicht nah genug heran.
          */
         const val ZOOM_MIN = 1f
-        const val ZOOM_MAX = 12f
+        const val ZOOM_MAX = 20f
 
         /**
          * Ab dieser Zoomstufe bekommen die Länder ihren Namen, aber nur wo er
@@ -256,7 +258,7 @@ class RubbelkarteView @JvmOverloads constructor(
          * Zoom-Anpassung bei geöffneter Seite unten ([coverPx] > 0): Die Kugelmitte
          * sitzt in der Mitte des sichtbaren Streifens (siehe [centerShiftFor]),
          * drum herum steht nur dessen halbe Höhe an Platz. Beim FIT-Zoom
-         * ([MapFocus], FIT = 1) reicht die projizierte Region genau bis
+         * ([MapFocus], FIT bzw. FIT_FOCUS) reicht die projizierte Region bis
          * base = min(w,h)·(1-GLOBE_MARGIN)/2 vom Zentrum - der Zoom wird daher um
          * maxExtent/base kleiner skaliert, wenn der sichtbare Streifen schmaler
          * ist, damit kein Landesteil hinter der Seite verschwindet.
@@ -2376,7 +2378,7 @@ class RubbelkarteView @JvmOverloads constructor(
     ): List<DoubleArray> {
         // Während einer Geste doppelte Toleranz (schnellerer Neuaufbau), sonst 2 dp.
         val epsRad = ((if (gestureActive) 4.0 else 2.0) * density) / radius
-        // Dezimierung cachen (siehe GlobeView.decimateCached): Beim Drehen ändert
+        // Dezimierung cachen: Beim Drehen ändert
         // sich weder Ring noch Toleranz - ohne Cache würde jeder Frame alle
         // sichtbaren Länder komplett neu dezimieren und die Karte ruckelte.
         // Gemeinsame Grenzpunkte (sharedMasks) hält die Dezimierung fest, damit

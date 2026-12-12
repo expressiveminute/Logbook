@@ -5,10 +5,14 @@ import com.highfly.logbook.CountryShapes
 import org.json.JSONArray
 import kotlin.math.pow
 
-/** Beschriftungsarten auf der Detailkugel; CAPITAL wird unterstrichen gezeichnet. */
-enum class LabelTier { COUNTRY, CITY, CAPITAL }
+/**
+ * Beschriftungsarten auf der Detailkugel; CAPITAL wird unterstrichen gezeichnet,
+ * SEA (Ozean/Meer) kursiv und ohne Standortpunkt, POI (Sehenswürdigkeit/
+ * Nationalpark) braun mit Standortpunkt.
+ */
+enum class LabelTier { COUNTRY, SEA, POI, CITY, CAPITAL }
 
-/** Ein Ort aus dem Label-Asset (Hauptstadt oder wichtige Stadt eines Landes). */
+/** Ein Ort aus dem Label-Asset (Hauptstadt, wichtige Stadt, Meer oder Sehenswürdigkeit). */
 class CityLabel(
     val lat: Double,
     val lon: Double,
@@ -16,7 +20,9 @@ class CityLabel(
     val isCapital: Boolean,
     val population: Long,
     val nameDe: String,
-    val nameEn: String
+    val nameEn: String,
+    val isSea: Boolean = false,
+    val isPoi: Boolean = false
 ) {
     fun name(de: Boolean): String {
         val primary = if (de) nameDe else nameEn
@@ -49,9 +55,11 @@ class PlacedLabel(
  * `globe/city_labels.json` (GeoNames cities5000, CC BY 4.0) mit der
  * [GlobeGeometry.Camera], wirft alles auf der Rückseite und außerhalb des
  * Bildschirms weg und stuft die sichtbaren Beschriftungen nach Zoom
- * ([CAPITAL_ZOOM], [CITY_ZOOM]) ein. [declutter] blendet dann überlappende
- * Beschriftungen nach Priorität aus (Hauptstadt vor Stadt vor Landesname),
- * damit nichts übereinander zeichnet.
+ * ([CAPITAL_ZOOM], [CITY_ZOOM]) ein; Meernamen (Tier [LabelTier.SEA]) erscheinen
+ * schon ab [COUNTRY_ZOOM], POIs (Tier [LabelTier.POI], Sehenswürdigkeiten/Nationalparks)
+ * erst ab [POI_ZOOM]. [declutter] blendet dann überlappende
+ * Beschriftungen nach Priorität aus (Hauptstadt vor Stadt vor Landesname vor POI
+ * vor Meername), damit nichts übereinander zeichnet.
  */
 object GlobeLabels {
 
@@ -63,14 +71,22 @@ object GlobeLabels {
     /** Zoomstufe nach [n] Klicks auf Zoom-in (kleine Toleranz gegen Fließkomma-Rundung). */
     fun zoomForClicks(n: Int): Float = ZOOM_STEP.toDouble().pow(n).toFloat() * 0.999f
 
-    /** Ab dieser Zoomstufe (3 Klicks Zoom-in) werden Ländernamen beschriftet. */
-    val COUNTRY_ZOOM: Float = zoomForClicks(3)
+    /** Ab dieser Zoomstufe (2 Klicks Zoom-in) werden Ländernamen beschriftet. */
+    val COUNTRY_ZOOM: Float = zoomForClicks(2)
 
-    /** Ab dieser Zoomstufe (4 Klicks Zoom-in) werden Hauptstädte beschriftet. */
-    val CAPITAL_ZOOM: Float = zoomForClicks(4)
+    /** Ab derselben Zoomstufe wie die Ländernamen (2 Klicks) auch Hauptstädte. */
+    val CAPITAL_ZOOM: Float = zoomForClicks(2)
 
-    /** Ab dieser Zoomstufe (5 Klicks Zoom-in) werden weitere wichtige Städte beschriftet. */
-    val CITY_ZOOM: Float = zoomForClicks(5)
+    /** Ab dieser Zoomstufe (3 Klicks Zoom-in) werden weitere wichtige Städte beschriftet. */
+    val CITY_ZOOM: Float = zoomForClicks(3)
+
+    /**
+     * Ab dieser Zoomstufe (4 Klicks Zoom-in) werden Sehenswürdigkeiten/Nationalparks
+     * (POI) beschriftet. Bewusst erst so spät: bei Zoomstufe 2 lägen die POI-Punkte
+     * sonst mitten in der Hemisphäre und ihre Namen würden über Nachbarländer
+     * geschoben (z. B. die Pyramiden von Giza über Libyen).
+     */
+    val POI_ZOOM: Float = zoomForClicks(4)
 
     /** Mindest-Tiefe (Skalarprodukt mit Blickrichtung), ab der ein Punkt als sichtbar gilt. */
     private const val DEPTH_MIN = 0.02
@@ -86,21 +102,24 @@ object GlobeLabels {
         return parse(json).also { cached = it }
     }
 
-    /** Parst das JSON-Array: [lat, lon, iso2, kind(1=Hauptstadt), population, nameDe, nameEn]. */
+    /** Parst das JSON-Array: [lat, lon, iso2, kind(1=Hauptstadt, 2=Meer, 3=POI), population, nameDe, nameEn]. */
     fun parse(json: String): List<CityLabel> {
         val arr = JSONArray(json)
         val out = ArrayList<CityLabel>(arr.length())
         for (i in 0 until arr.length()) {
             val e = arr.getJSONArray(i)
+            val kind = e.getInt(3)
             out.add(
                 CityLabel(
                     lat = e.getDouble(0),
                     lon = e.getDouble(1),
                     iso2 = e.getString(2),
-                    isCapital = e.getInt(3) == 1,
+                    isCapital = kind == 1,
                     population = e.getLong(4),
                     nameDe = e.getString(5),
-                    nameEn = e.getString(6)
+                    nameEn = e.getString(6),
+                    isSea = kind == 2,
+                    isPoi = kind == 3
                 )
             )
         }
@@ -165,13 +184,22 @@ object GlobeLabels {
             val y = (cy - cam.sy(u, 0) * r).toFloat()
             candidates.add(Candidate(text, x, y, measure(tier, text), textHeight(tier), tier, priority))
         }
-        // Ländernamen erst ab COUNTRY_ZOOM (niedrigste Priorität, werden bei
-        // Kollision zuerst ausgeblendet).
+        // Länder- und Meernamen erst ab COUNTRY_ZOOM (niedrigste Priorität,
+        // werden bei Kollision zuerst ausgeblendet; Meere noch unter den Ländernamen).
         if (zoom >= COUNTRY_ZOOM) {
             for (c in countries) {
                 var text = if (de) c.nameDe else c.nameEn
                 if (text.isBlank()) text = if (de) c.nameEn else c.nameDe
                 add(c.labelLat, c.labelLon, text, LabelTier.COUNTRY, 10)
+            }
+            for (l in cityLabels) {
+                if (l.isSea) add(l.lat, l.lon, l.name(de), LabelTier.SEA, 8)
+            }
+        }
+        // POIs erst ab POI_ZOOM (4 Klicks) - siehe dort.
+        if (zoom >= POI_ZOOM) {
+            for (l in cityLabels) {
+                if (l.isPoi) add(l.lat, l.lon, l.name(de), LabelTier.POI, 9)
             }
         }
         if (zoom >= CAPITAL_ZOOM) {
@@ -181,7 +209,7 @@ object GlobeLabels {
         }
         if (zoom >= CITY_ZOOM) {
             for (l in cityLabels) {
-                if (!l.isCapital) {
+                if (!l.isCapital && !l.isSea && !l.isPoi) {
                     // Größere Städte höhere Priorität (max. +9 über Basis 20).
                     val popBonus = (l.population / 500_000L).toInt().coerceIn(0, 9)
                     add(l.lat, l.lon, l.name(de), LabelTier.CITY, 20 + popBonus)
@@ -195,11 +223,13 @@ object GlobeLabels {
      * Greedy-Kollisionsauflösung: Kandidaten nach Priorität absteigend. Ein
      * Kandidat bleibt liegen, wenn sein Rechteck (plus [pad]) weder eines der
      * bereits belegten noch eines der [occupied]-Rechtecke schneidet und seine
-     * Mitte im Bild liegt. Ländernamen werden zentriert auf den Punkt gesetzt,
-     * Städte/Hauptstädte werden falls nötig neben den Punkt geschoben (erst
-     * rechts, dann links, oben, unten) - der Punkt selbst ([PlacedLabel.dotX]/
-     * [dotY]) bleibt immer am wahren Standort. Ergebnis ist nach Tier sortiert
-     * (COUNTRY, CITY, CAPITAL), damit Hauptstädte beim Zeichnen oben liegen.
+     * Mitte im Bild liegt. Ländernamen und Meere werden zentriert auf den Anker
+     * gesetzt; Städte/Hauptstädte/POIs werden falls nötig neben den Punkt
+     * geschoben - 4 Hauptrichtungen und 4 Ecken, jeweils direkt am Punkt. Passt
+     * keine davon, wird die Beschriftung ausgeblendet (statt sie weit vom Punkt
+     * wegzuschieben, z. B. über ein Nachbarland). Der Punkt selbst
+     * ([PlacedLabel.dotX]/[dotY]) bleibt immer am wahren Standort. Ergebnis ist
+     * nach Tier sortiert, damit Hauptstädte beim Zeichnen oben liegen.
      */
     fun declutter(
         candidates: List<Candidate>,
@@ -223,12 +253,19 @@ object GlobeLabels {
             return false
         }
         for (c in sorted) {
-            val offsets: Array<Pair<Float, Float>> = if (c.tier == LabelTier.COUNTRY) {
+            // Länder und Meere werden zentriert auf den Anker gesetzt (kein Punkt),
+            // Städte/Hauptstädte/POIs bekommen Ausweichpositionen um den Punkt.
+            val offsets: Array<Pair<Float, Float>> = if (c.tier == LabelTier.COUNTRY || c.tier == LabelTier.SEA) {
                 arrayOf(0f to 0f)
             } else {
+                // nur direkt am Punkt ausweichen (nicht krass verschieben);
+                // bei Kollision in allen 8 Positionen wird ausgeblendet
                 val dx = dotRadius + gap + c.width / 2f
                 val dy = dotRadius + gap + c.height / 2f
-                arrayOf(dx to 0f, -dx to 0f, 0f to -dy, 0f to dy)
+                arrayOf(
+                    dx to 0f, -dx to 0f, 0f to -dy, 0f to dy, // 4 Hauptrichtungen
+                    dx to -dy, -dx to -dy, dx to dy, -dx to dy // 4 Ecken
+                )
             }
             for ((ox, oy) in offsets) {
                 val tx = c.x + ox

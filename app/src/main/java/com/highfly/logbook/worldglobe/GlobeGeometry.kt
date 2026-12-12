@@ -7,6 +7,7 @@ import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -364,5 +365,44 @@ object GlobeGeometry {
             chained = true
             chainAngle = angle
         }
+    }
+
+    /** Kugelradius als Anteil der kleineren (sichtbaren) Seite bei Zoom 1. */
+    const val RADIUS_FACTOR = 0.46f
+
+    /** Anteil der View-Höhe, um den die Kugel bei geöffneter Seite nach oben rutscht. */
+    const val PAGE_OPEN_UP_FRACTION = 0.02f
+
+    /** Zweiter Deckel des Aufwärtsversatzes als Anteil der verdeckten Höhe. */
+    const val PAGE_OPEN_COVER_FRACTION = 0.25f
+
+    /**
+     * Aufwärtsversatz der Kugelmitte bei unten verdecktem Bereich ([coverPx] >
+     * 0, halbhohe Seite auf der Rubbelkarte): Die Kugel soll in der Mitte des
+     * sichtbaren Streifens stehen und rutscht davon noch etwas nach oben, damit
+     * sie unten nicht in die Seite hineinragt.
+     */
+    fun coverUpShift(viewH: Float, coverPx: Int): Float {
+        if (coverPx <= 0 || viewH <= 0f) return 0f
+        val cover = coverPx.toFloat()
+        return minOf(viewH * PAGE_OPEN_UP_FRACTION, cover * PAGE_OPEN_COVER_FRACTION)
+    }
+
+    /**
+     * Zoom-Anpassung bei geöffneter Seite unten ([coverPx] > 0): Die Kugelmitte
+     * sitzt in der Mitte des sichtbaren Streifens, drum herum steht nur dessen
+     * halbe Höhe an Platz. Der Zoom wird daher um maxExtent/base kleiner skaliert,
+     * wenn der sichtbare Streifen schmaler ist als der Kugelradius - sonst
+     * verschwindet ein Teil der angefahrenen Region hinter der Seite.
+     */
+    fun zoomForCover(zoom: Float, viewW: Int, viewH: Int, coverPx: Int): Float {
+        if (coverPx <= 0 || viewW <= 0 || viewH <= 0) return zoom
+        val hEff = (viewH - coverPx).coerceAtLeast(0)
+        val base = min(viewW, hEff) * RADIUS_FACTOR
+        if (base <= 0f) return zoom
+        val stripHalf = hEff / 2f - coverUpShift(viewH.toFloat(), coverPx)
+        val maxExtent = minOf(stripHalf, viewW / 2f)
+        if (maxExtent >= base) return zoom
+        return zoom * (maxExtent / base)
     }
 }

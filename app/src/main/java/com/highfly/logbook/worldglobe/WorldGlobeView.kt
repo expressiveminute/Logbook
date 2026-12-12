@@ -15,7 +15,11 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import androidx.core.graphics.ColorUtils
+import com.highfly.logbook.AirportData
 import com.highfly.logbook.CountryShapes
+import com.highfly.logbook.RubbelkarteStats
+import com.highfly.logbook.StateShapes
 import java.util.concurrent.Executors
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -93,14 +97,13 @@ class WorldGlobeView @JvmOverloads constructor(
         scheduleRebuild()
     }
 
-    // Routen-Dichte abhängig von der Bogenanzahl (Referenz 60 Bögen; darüber
-    // sqrt-förmig abgeblendet, sonst wäre die Kugel bei Hunderten Flügen voll
-    // Striche). Werden auf dem UI-Thread in setScene gesetzt, im Build gelesen.
+    // Routen-Linien immer gleich: feste Breite und Deckkraft (unabhängig von der
+    // Bogenanzahl und davon, ob ein Badge ausgewählt ist). Nur die Dezimierung
+    // der Stützstellen skaliert mit der Bogenanzahl (Referenz 60 Bögen; darüber
+    // sqrt-förmig gröber). Werden auf dem UI-Thread in setScene gesetzt, im Build
+    // gelesen.
     @Volatile
-    private var routeAlpha = 0.85f
-
-    @Volatile
-    private var routeWidthScale = 1f
+    private var routeAlpha = ROUTE_ALPHA
 
     @Volatile
     private var routeStepFactor = 1f
@@ -109,8 +112,7 @@ class WorldGlobeView @JvmOverloads constructor(
     fun setScene(value: GlobeScene) {
         scene = value
         val arcCount = value.arcs.size
-        routeAlpha = GlobeScene.routeAlpha(arcCount)
-        routeWidthScale = GlobeScene.routeWidthScale(arcCount)
+        routeAlpha = ROUTE_ALPHA
         // Mehr Bögen -> gröber dezimieren (Faktor auf den Mindestschritt).
         routeStepFactor = GlobeScene.routeStepFactor(arcCount)
         if (!userMoved) {
@@ -193,6 +195,131 @@ class WorldGlobeView @JvmOverloads constructor(
     @Volatile
     private var reachedCodes: Set<String> = emptySet()
 
+    // ---------------------------------------------------------------- Rubbelkarte (Scratch-Modus)
+
+    /**
+     * true im Rubbelkarten-Modus: statt Routen/Badges werden die Länder als
+     * Rubbelkarte gezeichnet - besuchte Länder in voller Akzentfarbe, Länder
+     * mit Flügen schwach, unbesuchte in der Grundfarbe; dazu Staatengrenzen
+     * in aktiven Ländern, Airport-Punkte, Hervorhebung und Hauptstadt-Marker.
+     */
+    var scratchMode = false
+        private set
+
+    @Volatile
+    private var visitedIso2: Set<String> = emptySet()
+
+    /** Angeflogene Bundesstaaten/-länder (ISO-3166-2), in aktiven Ländern. */
+    @Volatile
+    private var visitedStates: Set<String> = emptySet()
+
+    /** Länder, in denen es überhaupt einen Flug gab (Staaten einzeichnen). */
+    @Volatile
+    private var activeStateCountries: Set<String> = emptySet()
+
+    @Volatile
+    private var stateList: List<StateShapes.State> = emptyList()
+
+    /** Angefangene Flughäfen als (Code, Einheitsvektor) für die Punkte. */
+    @Volatile
+    private var scratchAirports: List<Pair<String, DoubleArray>> = emptyList()
+
+    /** Hervorzuhebende Länder (ISO-2) oder Staaten (ISO-3166-2). */
+    @Volatile
+    private var highlightCodes: Set<String> = emptySet()
+
+    /** Unterstrichener Hauptstadt-Marker (lat, lon, Name), null = aus. */
+    @Volatile
+    private var capitalMarker: Triple<Double, Double, String>? = null
+
+    /** Höhe des unten eingeblendeten Bereichs (halbhohe Seite) in px. */
+    @Volatile
+    private var bottomCoverPx = 0
+
+    fun setScratchMode(on: Boolean) {
+        if (scratchMode != on) {
+            scratchMode = on
+            scheduleRebuild()
+        }
+    }
+
+    /**
+     * Inhalt der Rubbelkarte: [visited] Länder (ISO-2), [visitedStates] und
+     * [activeCountries] für die Bundesstaaten/-länder, [states] die Umrisse
+     * und [airports] die angeflogenen IATA-Codes als Punkte.
+     */
+    fun setScratchContent(
+        visited: Set<String>,
+        visitedStates: Set<String>,
+        activeCountries: Set<String>,
+        states: List<StateShapes.State>,
+        airports: List<String>
+    ) {
+        fun norm(s: String) = s.trim().uppercase()
+        visitedIso2 = visited.map(::norm).toSet()
+        this.visitedStates = visitedStates.map(::norm).toSet()
+        activeStateCountries = activeCountries.map(::norm).toSet()
+        stateList = states
+        scratchAirports = airports.mapNotNull { code ->
+            AirportData.location(context, code)?.let { loc ->
+                code to GlobeGeometry.unitFromLatLon(loc.lat, loc.lon)
+            }
+        }
+        scheduleRebuild()
+    }
+
+    /**
+     * Farben der Rubbelkarte: [accent] füllt besuchte Länder, die schwachen
+     * Staaten und den Hauptstadt-Marker - die Akzentfarbe der Karte
+     * ([AirlineSchemes.mapAccentColor], beim LH-Schema das Gold #FFAD00 statt
+     * des Theme-colorPrimary in Braunton), [primary] die Hervorhebung,
+     * [outline] die Grenzen, [airportColor] die Airport-Punkte (beim LH-Schema
+     * die Primärfarbe).
+     */
+    fun setScratchColors(accent: Int, primary: Int, outline: Int, airportColor: Int) {
+        visitedFillPaint.color = accent
+        stateMutedFillPaint.color = ColorUtils.setAlphaComponent(accent, STATE_MUTED_ALPHA)
+        airportDotPaint.color = airportColor
+        highlightPaint.color = ColorUtils.setAlphaComponent(primary, HIGHLIGHT_ALPHA)
+        highlightGlowPaint.color = ColorUtils.setAlphaComponent(primary, HIGHLIGHT_GLOW_ALPHA)
+        scratchBorderPaint.color = outline
+        scratchStateBorderPaint.color = ColorUtils.setAlphaComponent(outline, STATE_BORDER_ALPHA)
+        capitalTextPaint.color = accent
+        capitalHaloPaint.color = haloColorFor(accent)
+        scheduleRebuild()
+    }
+
+    /** Halo-Farbe zur Akzentfarbe (Gegenfarbe nach Helligkeit). */
+    private fun haloColorFor(textColor: Int): Int = ColorUtils.setAlphaComponent(
+        if (ColorUtils.calculateLuminance(textColor) > 0.5f) {
+            Color.rgb(12, 16, 24)
+        } else {
+            Color.rgb(244, 247, 252)
+        },
+        CAPITAL_HALO_ALPHA
+    )
+
+    /** Hebt Länder (ISO-2) oder Staaten (ISO-3166-2) hervor; leer = aus. */
+    fun setHighlight(codes: Set<String>) {
+        highlightCodes = codes.map { it.trim().uppercase() }.toSet()
+        scheduleRebuild()
+    }
+
+    /** Hauptstadt-Marker (unterstrichen), [name] null schaltet ihn aus. */
+    fun setCapitalMarker(lat: Double, lon: Double, name: String?) {
+        capitalMarker = if (name.isNullOrBlank()) null else Triple(lat, lon, name)
+        scheduleRebuild()
+    }
+
+    /** Höhe des unten verdeckten Bereichs in px (halbhohe Seite), 0 = zu. */
+    fun setBottomCover(px: Int) {
+        val value = px.coerceAtLeast(0)
+        if (value != bottomCoverPx) {
+            bottomCoverPx = value
+            scheduleRebuild()
+        }
+    }
+
     // ---------------------------------------------------------------- Blick/Zustand
 
     @Volatile
@@ -245,7 +372,7 @@ class WorldGlobeView @JvmOverloads constructor(
     private val badgeRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         color = Color.WHITE
-        strokeWidth = 1.5f * density
+        strokeWidth = 1.2f * density
     }
     private val badgeSelectPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -253,12 +380,12 @@ class WorldGlobeView @JvmOverloads constructor(
         strokeWidth = 2.5f * density
     }
     private val badgeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 9f, resources.displayMetrics)
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, BADGE_TEXT_SP, resources.displayMetrics)
         isFakeBoldText = true
         textAlign = Paint.Align.CENTER
     }
-    private val badgePadX = 6f * density
-    private var badgePadY = 3f * density
+    private val badgePadX = 4.5f * density
+    private var badgePadY = 2f * density
     private val textWidthCache = HashMap<String, Float>()
     /** Scratch-Rechteck fürs Zeichnen (keine Allokation im onDraw). */
     private val badgeScratchRect = RectF()
@@ -266,27 +393,38 @@ class WorldGlobeView @JvmOverloads constructor(
     // Orts-/Länderbeschriftungen: ein Text-Paint je Stufe (Land/Stadt/Hauptstadt),
     // dazu ein Halo-Paint (dunkler Randstrich) für die Lesbarkeit über Land.
     // Stadt- und Hauptstadtnamen sind kleiner und schwächer (gedimmt) als
-    // Ländernamen; die Deckkraft je Stufe steht in [labelAlpha].
+    // Ländernamen; Meernamen (SEA) kursiv und bläulich, Sehenswürdigkeiten und
+    // Nationalparks (POI) in dem üblichen Braun (guter Kontrast auf dunklem
+    // Grund). Die Deckkraft je Stufe steht in [labelAlpha].
     private val labelTextColor = Color.rgb(226, 233, 240)
-    private val labelPaints = Array(3) { i ->
+    private val seaTextColor = Color.rgb(150, 184, 214)
+    private val poiTextColor = Color.rgb(216, 166, 110)
+    private val labelPaints = Array(5) { i ->
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
-            isFakeBoldText = i != LabelTier.CITY.ordinal
+            isFakeBoldText = i != LabelTier.CITY.ordinal && i != LabelTier.SEA.ordinal && i != LabelTier.POI.ordinal
+            if (i == LabelTier.SEA.ordinal) textSkewX = -0.2f // kursiv
             textSize = TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_SP,
                 when (i) {
                     LabelTier.COUNTRY.ordinal -> 12f
+                    LabelTier.SEA.ordinal -> 11f
+                    LabelTier.POI.ordinal -> 10f
                     LabelTier.CITY.ordinal -> 8.5f
                     else -> 9.5f
                 },
                 resources.displayMetrics
             )
-            color = labelTextColor
+            color = when (i) {
+                LabelTier.SEA.ordinal -> seaTextColor
+                LabelTier.POI.ordinal -> poiTextColor
+                else -> labelTextColor
+            }
         }
     }
-    /** Deckkraft je Stufe (COUNTRY, CITY, CAPITAL): Städte am stärksten gedimmt. */
-    private val labelAlpha = intArrayOf(255, 165, 200)
-    private val labelHaloPaints = Array(3) { i ->
+    /** Deckkraft je Stufe (COUNTRY, SEA, POI, CITY, CAPITAL): POIs wie Städte gedimmt. */
+    private val labelAlpha = intArrayOf(255, 190, 165, 165, 200)
+    private val labelHaloPaints = Array(5) { i ->
         Paint(labelPaints[i]).apply {
             style = Paint.Style.STROKE
             strokeJoin = Paint.Join.ROUND
@@ -304,6 +442,61 @@ class WorldGlobeView @JvmOverloads constructor(
         color = labelTextColor
     }
     private val labelWidthCache = HashMap<String, Float>()
+
+    // Rubbelkarte (Scratch-Modus): Füllungen und Konturen der Länder/Staaten,
+    // Hervorhebung, Airport-Punkte und der Hauptstadt-Marker. Die Farben setzt
+    // setScratchColors (Akzentfarbe für besuchte Länder statt Braun).
+    private val unvisitedFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.rgb(48, 60, 72)
+    }
+    private val visitedFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val stateMutedFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val scratchBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 0.7f * density
+        strokeCap = Paint.Cap.BUTT
+    }
+    private val scratchStateBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 0.35f * density
+        strokeCap = Paint.Cap.BUTT
+    }
+    private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2.2f * density
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val highlightGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 6f * density
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val airportDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeWidth = 4.4f * density // drawPoints: Punktgrösse = Strichbreite
+    }
+    private val capitalTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        isFakeBoldText = true
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 10f, resources.displayMetrics)
+    }
+    private val capitalHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+        strokeWidth = 2.5f * density
+    }
+    private val capitalUnderlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.1f * density
+    }
 
     // Nacht-Schatten: gleichmäßige dunkle Fläche ohne sichtbaren Rand am Terminator.
     private val nightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -352,7 +545,16 @@ class WorldGlobeView @JvmOverloads constructor(
         val labels: List<PlacedLabel>,
         val nightPath: Path?,
         val satVerts: FloatArray?,
-        val satColors: IntArray?
+        val satColors: IntArray?,
+        // Rubbelkarte (Scratch-Modus):
+        val unvisitedPaths: List<Path>,
+        val weakPaths: List<Path>,
+        val visitedPaths: List<Path>,
+        val stateFillPaths: List<Path>,
+        val stateBorderSegs: FloatArray,
+        val highlightSegs: FloatArray,
+        val airportDots: FloatArray,
+        val capital: CapitalMark?
     )
 
     private class Badge(
@@ -360,6 +562,14 @@ class WorldGlobeView @JvmOverloads constructor(
         val rect: RectF,
         val muted: Boolean,
         val selected: Boolean
+    )
+
+    /** Projizierter Hauptstadt-Marker der Rubbelkarte. */
+    private class CapitalMark(
+        val x: Float,
+        val y: Float,
+        val name: String,
+        val textWidth: Float
     )
 
     @Volatile
@@ -396,9 +606,14 @@ class WorldGlobeView @JvmOverloads constructor(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return null
         val cam = GlobeGeometry.Camera(centerLat, centerLon)
-        val r = min(w, h) * 0.46f * zoom
+        // Ist unten die halbhohe Seite offen (Rubbelkarte), zentriert sich die
+        // Kugel auf den sichtbaren Streifen und rutscht etwas nach oben.
+        val cover = bottomCoverPx.coerceAtLeast(0).toFloat()
+        val hEff = (h - cover).coerceAtLeast(0f)
+        val up = GlobeGeometry.coverUpShift(h, bottomCoverPx)
         val cx = w / 2f
-        val cy = h / 2f
+        val cy = hEff / 2f - up
+        val r = min(w, hEff).coerceAtLeast(1f) * GlobeGeometry.RADIUS_FACTOR * zoom
         // Zoom-abhängig: beim Zoomen mehr Detail, im Standbild die Karte lesbar.
         val minStepPx = ((if (gestureActive) 4f else 2f) / zoom).coerceIn(1.2f, 8f)
         val minStepUnit = (minStepPx / r).toDouble()
@@ -409,64 +624,71 @@ class WorldGlobeView @JvmOverloads constructor(
         // Punkten ist langsamer (Skia-Vertex-Limit -> teure Aufteilung), ein
         // Path pro Land kostet Hunderte drawPath-Aufrufe - Batches sind der
         // Sweet Spot. WINDING bleibt: Enklaven bleiben Löcher.
-        var land = Path().apply { fillType = Path.FillType.WINDING }
-        val landBatches = ArrayList<Path>(4)
-        landBatches.add(land)
-        var pathPoints = 0
+        //
+        // Rubbelkarte (scratch): Die Länder landen je nach Zustand in eigenen
+        // Batches - unbesucht (Grundfarbe), aktiv mit Flügen (Akzent schwach
+        // als Basis), besucht (volle Akzentfarbe); angeflogene Staaten füllen
+        // sich zusätzlich voll. Hervorgehobene Länder/Staaten bekommen ihre
+        // Grenzsegmente getrennt (hlSegs).
+        val scratch = scratchMode
+        val visitedSet = visitedIso2
+        val activeCountries = activeStateCountries
+        val visitedStatesSet = visitedStates
+        val hl = highlightCodes
+        val landB = Batcher()
+        val unvisitedB = Batcher()
+        val weakB = Batcher()
+        val visitedB = Batcher()
+        val stateFillB = Batcher()
         val border = SegBuilder()
+        val hlSegs = SegBuilder()
+        val stateBorder = SegBuilder()
         val clipper = GlobeGeometry.DiscClipper()
         for (country in countries) {
             val rings = country.unitRings
             if (rings.isEmpty()) continue
             val masks = country.sharedMasks
+            val iso = country.iso2.uppercase()
+            val isVisited = scratch && iso in visitedSet
+            val isActive = scratch && iso in activeCountries
+            val countryTarget = when {
+                !scratch -> landB
+                isActive -> weakB // Basis schwach, angeflogene Staaten füllen voll darüber
+                isVisited -> visitedB
+                else -> unvisitedB
+            }
+            val countryBorder = if (scratch && iso in hl) hlSegs else border
             for (ri in rings.indices) {
-                val ring = rings[ri]
                 val mask = if (ri < masks.size) masks[ri] else null
-                if (!clipper.clip(ring, cam, limbStep, mask, minStepUnit)) continue
-                val out = clipper.out
-                if (pathPoints + out.count > MAX_PATH_POINTS && pathPoints > 0) {
-                    // Path voll -> nächster frischer Path.
-                    land = Path().apply { fillType = Path.FillType.WINDING }
-                    landBatches.add(land)
-                    pathPoints = 0
-                }
-                pathPoints += out.count
-                var first = true
-                var prevBorderX = 0f
-                var prevBorderY = 0f
-                var prevBorder = false
-                for (k in 0 until out.count) {
-                    val px = cx + out.x(k) * r
-                    val py = cy - out.y(k) * r
-                    if (first) {
-                        land.moveTo(px, py)
-                        first = false
-                    } else {
-                        land.lineTo(px, py)
+                appendRing(rings[ri], mask, clipper, cam, limbStep, minStepUnit, cx, cy, r, countryTarget, countryBorder)
+            }
+            // In aktiven Ländern (z. B. USA/Deutschland mit Flug) zeichnen sich
+            // die Staaten als feine Linien; angeflogene Staaten füllen sich in
+            // derselben Farbe wie ein besuchtes Land.
+            if (isActive) {
+                for (state in stateList) {
+                    if (state.iso2.uppercase() != iso) continue
+                    val stHl = state.code.uppercase() in hl
+                    val stBorder = if (stHl) hlSegs else stateBorder
+                    val stFill = if (state.code.uppercase() in visitedStatesSet) stateFillB else null
+                    val stateMasks = state.sharedMasks
+                    for (ri in state.unitRings.indices) {
+                        val mask = if (ri < stateMasks.size) stateMasks[ri] else null
+                        appendRing(state.unitRings[ri], mask, clipper, cam, limbStep, minStepUnit, cx, cy, r, stFill, stBorder)
                     }
-                    // Grenzlinien: Folge sichtbarer Punkte (Innenraum + Schnittpunkte,
-                    // keine Horizontbogen-Stützpunkte).
-                    val kind = out.kind(k)
-                    val isBorderPoint = kind != GlobeGeometry.KIND_LIMB
-                    if (isBorderPoint && prevBorder) {
-                        border.add(prevBorderX, prevBorderY, px, py)
-                    }
-                    prevBorder = isBorderPoint
-                    prevBorderX = px
-                    prevBorderY = py
                 }
-                land.close()
             }
         }
 
         // Routen: gehobene Bögen, ganz hinten liegende per Skalarprodukt verworfen.
+        // Im Rubbelkarten-Modus gibt es keine Routen/Badges.
         val selected = selectedIata
         val reached = reachedCodes
         val routes = SegBuilder()
         val mutedRoutes = SegBuilder()
         val minRouteStep = minStepUnit * routeStepFactor
         val minRouteStep2 = minRouteStep * minRouteStep
-        for (arc in scene.arcs) {
+        for (arc in if (scratch) emptyList() else scene.arcs) {
             if (cam.depth(arc.mid, 0) < -arc.sinHalf) continue
             val target = if (selected != null && arc.from != selected && arc.to != selected) mutedRoutes else routes
             val pts = arc.points
@@ -507,37 +729,73 @@ class WorldGlobeView @JvmOverloads constructor(
 
         // Badges: Sortierung nach Vernetzungsgrad aufsteigend, damit stark
         // vernetzte Hubs bei Überlappung oben liegen; der ausgewählte ganz zuletzt.
+        // Im Rubbelkarten-Modus gibt es keine Badges, sondern Airport-Punkte.
         val badges = ArrayList<Badge>()
-        val fm = badgeTextPaint.fontMetrics
-        val textH = fm.descent - fm.ascent
-        badgePadY = ((textH - badgeTextPaint.textSize) / 2f + 3f * density).coerceAtLeast(2f * density)
-        val badgeH = textH + 2f * badgePadY
-        val nodes = scene.airports.sortedWith(
-            compareBy({ (scene.connections[it.code] ?: 0) }, { it.code })
-        )
-        for (node in nodes) {
-            val d = cam.depth(node.unit, 0)
-            if (d <= 0.02) continue
-            val px = (cx + cam.sx(node.unit, 0) * r).toFloat()
-            val py = (cy - cam.sy(node.unit, 0) * r).toFloat()
-            val tw = textWidthCache.getOrPut(node.code) { badgeTextPaint.measureText(node.code) }
-            val bw = tw + 2f * badgePadX
-            val rect = RectF(px - bw / 2f, py - badgeH / 2f, px + bw / 2f, py + badgeH / 2f)
-            if (rect.left < -bw || rect.top < -badgeH || rect.right > w + bw || rect.bottom > h + badgeH) continue
-            val isSelected = node.code == selected
-            // ALLE Badges zeichnen (nicht kollidierende auslassen); die
-            // Sortierung oben legt stark vernetzte Hubs ans Ende der Liste,
-            // sie landen damit überlappend oben. Der ausgewählte ganz zuletzt.
-            val muted = selected != null && !isSelected && node.code !in reached
-            badges.add(Badge(node.code, rect, muted, isSelected))
-        }
-        // Ausgewählten Badge nach hinten (zeichnet oben).
-        if (selected != null) {
-            val idx = badges.indexOfFirst { it.selected }
-            if (idx in 0 until badges.size - 1) {
-                val b = badges.removeAt(idx)
+        val dots = SegBuilder()
+        val capital: CapitalMark?
+        if (scratch) {
+            // Airport-Punkte (einfache Punkte in der Akzentfarbe, nur angeflogene
+            // Flughäfen der Vorderseite).
+            for ((_, unit) in scratchAirports) {
+                if (cam.depth(unit, 0) <= 0.02) continue
+                val px = (cx + cam.sx(unit, 0) * r).toFloat()
+                val py = (cy - cam.sy(unit, 0) * r).toFloat()
+                dots.add(px, py, px, py)
+            }
+            // Hauptstadt-Marker projizieren (sichtbar unabhängig vom Zoom).
+            val cap = capitalMarker
+            capital = if (cap != null) {
+                val u = GlobeGeometry.unitFromLatLon(cap.first, cap.second)
+                if (cam.depth(u, 0) > 0.02) {
+                    CapitalMark(
+                        (cx + cam.sx(u, 0) * r).toFloat(),
+                        (cy - cam.sy(u, 0) * r).toFloat(),
+                        cap.third,
+                        capitalTextPaint.measureText(cap.third)
+                    )
+                } else null
+            } else null
+        } else {
+            val fm = badgeTextPaint.fontMetrics
+            val textH = fm.descent - fm.ascent
+            badgePadY = ((textH - badgeTextPaint.textSize) / 2f + 2f * density).coerceAtLeast(1.5f * density)
+            val badgeH = textH + 2f * badgePadY
+            val nodes = scene.airports.sortedWith(
+                compareBy({ (scene.connections[it.code] ?: 0) }, { it.code })
+            )
+            for (node in nodes) {
+                val d = cam.depth(node.unit, 0)
+                if (d <= 0.02) continue
+                val px = (cx + cam.sx(node.unit, 0) * r).toFloat()
+                val py = (cy - cam.sy(node.unit, 0) * r).toFloat()
+                val tw = textWidthCache.getOrPut(node.code) { badgeTextPaint.measureText(node.code) }
+                val bw = tw + 2f * badgePadX
+                val rect = RectF(px - bw / 2f, py - badgeH / 2f, px + bw / 2f, py + badgeH / 2f)
+                if (rect.left < -bw || rect.top < -badgeH || rect.right > w + bw || rect.bottom > h + badgeH) continue
+                val isSelected = node.code == selected
+                // ALLE Badges zeichnen (nicht kollidierende auslassen); die
+                // Sortierung oben legt stark vernetzte Hubs ans Ende der Liste,
+                // sie landen damit überlappend oben. Ausgewählter und BER ganz
+                // zuletzt (siehe unten).
+                val muted = selected != null && !isSelected && node.code !in reached
+                badges.add(Badge(node.code, rect, muted, isSelected))
+            }
+            // Ausgewählten Badge nach hinten (zeichnet oben).
+            if (selected != null) {
+                val idx = badges.indexOfFirst { it.selected }
+                if (idx in 0 until badges.size - 1) {
+                    val b = badges.removeAt(idx)
+                    badges.add(b)
+                }
+            }
+            // BER immer ganz nach hinten: der Badge zeichnet damit über allen
+            // anderen, auch wenn gerade ein anderer ausgewählt ist.
+            val berIdx = badges.indexOfFirst { it.code.equals(TOP_BADGE, ignoreCase = true) }
+            if (berIdx >= 0 && berIdx != badges.size - 1) {
+                val b = badges.removeAt(berIdx)
                 badges.add(b)
             }
+            capital = null
         }
 
         // Orts- und Länderbeschriftungen: Rückseiten-Culling, Zoom-Stufen und
@@ -586,7 +844,85 @@ class WorldGlobeView @JvmOverloads constructor(
             satColors = colors
         }
 
-        return Built(cx, cy, r, landBatches, border.toArray(), routes.toArray(), mutedRoutes.toArray(), badges, labels, nightPath, satVerts, satColors)
+        return Built(
+            cx, cy, r,
+            if (scratch) emptyList() else landB.paths,
+            border.toArray(), routes.toArray(), mutedRoutes.toArray(), badges, labels, nightPath, satVerts, satColors,
+            unvisitedB.paths, weakB.paths, visitedB.paths, stateFillB.paths,
+            stateBorder.toArray(), hlSegs.toArray(), dots.toArray(), capital
+        )
+    }
+
+    /**
+     * Hängt einen Ring nach dem Clippen gegen die sichtbare Hemisphäre an [fill]
+     * an (null = nur Grenzsegmente, z. B. Staaten ohne Füllung) und trägt die
+     * sichtbaren Grenzpunkte in [borderTarget] ein (Innenraum + Schnittpunkte,
+     * keine Horizontbogen-Stützpunkte).
+     */
+    private fun appendRing(
+        ring: DoubleArray,
+        mask: BooleanArray?,
+        clipper: GlobeGeometry.DiscClipper,
+        cam: GlobeGeometry.Camera,
+        limbStep: Double,
+        minStepUnit: Double,
+        cx: Float,
+        cy: Float,
+        r: Float,
+        fill: Batcher?,
+        borderTarget: SegBuilder
+    ) {
+        if (!clipper.clip(ring, cam, limbStep, mask, minStepUnit)) return
+        val out = clipper.out
+        if (fill != null) {
+            fill.ensure(out.count)
+            fill.points += out.count
+        }
+        var first = true
+        var prevBorderX = 0f
+        var prevBorderY = 0f
+        var prevBorder = false
+        for (k in 0 until out.count) {
+            val px = cx + out.x(k) * r
+            val py = cy - out.y(k) * r
+            if (fill != null) {
+                if (first) {
+                    fill.path.moveTo(px, py)
+                    first = false
+                } else {
+                    fill.path.lineTo(px, py)
+                }
+            }
+            val isBorderPoint = out.kind(k) != GlobeGeometry.KIND_LIMB
+            if (isBorderPoint && prevBorder) {
+                borderTarget.add(prevBorderX, prevBorderY, px, py)
+            }
+            prevBorder = isBorderPoint
+            prevBorderX = px
+            prevBorderY = py
+        }
+        fill?.path?.close()
+    }
+
+    /** Frische WINDING-Paths als Batches (Skia-Vertex-Limit), siehe buildFrame. */
+    private class Batcher {
+        val paths = ArrayList<Path>(4)
+        var path = Path().apply { fillType = Path.FillType.WINDING }
+            private set
+        var points = 0
+
+        init {
+            paths.add(path)
+        }
+
+        /** Path voll -> nächster frischer Path. */
+        fun ensure(count: Int) {
+            if (points + count > MAX_PATH_POINTS && points > 0) {
+                path = Path().apply { fillType = Path.FillType.WINDING }
+                paths.add(path)
+                points = 0
+            }
+        }
     }
 
     /**
@@ -647,15 +983,38 @@ class WorldGlobeView @JvmOverloads constructor(
             // Satellitenbild: Textur per Mesh auf die orthografische Scheibe legen.
             @Suppress("DEPRECATION")
             canvas.drawBitmapMesh(satBmp, SAT_MESH_W, SAT_MESH_H, b.satVerts, 0, b.satColors, 0, satPaint)
+        } else if (scratchMode) {
+            // Rubbelkarte: unbesuchte Länder in der Grundfarbe, Länder mit
+            // Flügen schwach und besuchte in voller Akzentfarbe (die Farbe setzt
+            // setScratchColors - statt Braun die Akzentfarbe des aktiven
+            // Schemas); angeflogene Staaten füllen sich voll darüber.
+            for (path in b.unvisitedPaths) canvas.drawPath(path, unvisitedFillPaint)
+            for (path in b.weakPaths) canvas.drawPath(path, stateMutedFillPaint)
+            for (path in b.visitedPaths) canvas.drawPath(path, visitedFillPaint)
+            for (path in b.stateFillPaths) canvas.drawPath(path, visitedFillPaint)
         } else {
             for (path in b.landPaths) canvas.drawPath(path, landPaint)
         }
         // Ländergrenzen nur im Vektor-Modus (im Satellitenbild nicht anzeigen).
-        if (!showSatellite && b.borderSegs.isNotEmpty()) canvas.drawLines(b.borderSegs, borderPaint)
-        // Routen-Deckkraft/-Breite hängen von der Bogenanzahl ab (setScene).
+        if (!showSatellite) {
+            if (scratchMode) {
+                // Staatengrenzen zuerst (feiner), dann Ländergrenzen, zuletzt
+                // die Hervorhebung als Glow + kräftige Linie in der Primärfarbe.
+                if (b.stateBorderSegs.isNotEmpty()) canvas.drawLines(b.stateBorderSegs, scratchStateBorderPaint)
+                if (b.borderSegs.isNotEmpty()) canvas.drawLines(b.borderSegs, scratchBorderPaint)
+                if (b.highlightSegs.isNotEmpty()) {
+                    canvas.drawLines(b.highlightSegs, highlightGlowPaint)
+                    canvas.drawLines(b.highlightSegs, highlightPaint)
+                }
+            } else if (b.borderSegs.isNotEmpty()) {
+                canvas.drawLines(b.borderSegs, borderPaint)
+            }
+        }
+        // Routen immer in fester Breite/Deckkraft; bei Badge-Auswahl die nicht
+        // verbundenen Bögen in derselben Breite, aber stark gedimmt (setScene).
         val ra = (routeAlpha * 255).toInt()
         routePaint.alpha = ra
-        routePaint.strokeWidth = ROUTE_BASE_WIDTH_DP * density * routeWidthScale
+        routePaint.strokeWidth = ROUTE_BASE_WIDTH_DP * density
         mutedRoutePaint.alpha = (ra * 22 / 255).coerceAtLeast(10)
         mutedRoutePaint.strokeWidth = routePaint.strokeWidth
         if (b.mutedRouteSegs.isNotEmpty()) canvas.drawLines(b.mutedRouteSegs, mutedRoutePaint)
@@ -690,10 +1049,21 @@ class WorldGlobeView @JvmOverloads constructor(
                 }
             }
         }
+        // Standort-Punkte der Städte/Hauptstädte (dotX/dotY = wahre Position,
+        // auch wenn der Name zur Seite geschoben wurde) - unter den Badges, damit
+        // eine Dreilettercode-Kachel den Punkt verdeckt.
+        val dotR = LABEL_DOT_RADIUS_DP * density
+        for (p in b.labels) {
+            // Länder und Meere haben keinen Standortpunkt; POIs im POI-Braun.
+            if (p.tier == LabelTier.COUNTRY || p.tier == LabelTier.SEA) continue
+            labelDotPaint.alpha = labelAlpha[p.tier.ordinal]
+            labelDotPaint.color = if (p.tier == LabelTier.POI) poiTextColor else labelTextColor
+            canvas.drawCircle(p.dotX, p.dotY, dotR, labelDotPaint)
+        }
         canvas.drawCircle(b.cx, b.cy, b.radius, rimPaint)
-        // Badges obendrauf (über Land, Grenzen und Routen), sofort mit voller
-        // Deckkraft (keine Einblend-Animation); bei Auswahl treten die nicht
-        // verbundenen Badges deutlicher zurück.
+        // Badges obendrauf (über Land, Grenzen, Routen und Punkten), sofort mit
+        // voller Deckkraft (keine Einblend-Animation); bei Auswahl treten die
+        // nicht verbundenen Badges deutlicher zurück.
         val fm = badgeTextPaint.fontMetrics
         for (badge in b.badges) {
             val fill = if (badge.muted) badgeMutedColor else pointColor
@@ -714,14 +1084,20 @@ class WorldGlobeView @JvmOverloads constructor(
             val cy = badge.rect.centerY() - (fm.ascent + fm.descent) / 2f
             canvas.drawText(badge.code, cx, cy, badgeTextPaint)
         }
-        // Standort-Punkte der Städte/Hauptstädte ganz obendrauf (auch über den
-        // Badges): der Punkt markiert immer die wahre Position der Stadt, auch
-        // wenn ihr Name zur Seite geschoben wurde.
-        val dotR = LABEL_DOT_RADIUS_DP * density
-        for (p in b.labels) {
-            if (p.tier == LabelTier.COUNTRY) continue
-            labelDotPaint.alpha = labelAlpha[p.tier.ordinal]
-            canvas.drawCircle(p.dotX, p.dotY, dotR, labelDotPaint)
+        // Rubbelkarte: Airport-Punkte und der unterstrichene Hauptstadt-Marker
+        // ganz obendrauf.
+        if (scratchMode) {
+            if (b.airportDots.isNotEmpty()) canvas.drawPoints(b.airportDots, airportDotPaint)
+            val cap = b.capital
+            if (cap != null) {
+                val cfm = capitalTextPaint.fontMetrics
+                val baseline = cap.y - (cfm.ascent + cfm.descent) / 2f
+                canvas.drawText(cap.name, cap.x, baseline, capitalHaloPaint)
+                canvas.drawText(cap.name, cap.x, baseline, capitalTextPaint)
+                capitalUnderlinePaint.color = capitalTextPaint.color
+                val uy = baseline + cfm.descent + 1.2f * density
+                canvas.drawLine(cap.x - cap.textWidth / 2f, uy, cap.x + cap.textWidth / 2f, uy, capitalUnderlinePaint)
+            }
         }
     }
 
@@ -739,7 +1115,11 @@ class WorldGlobeView @JvmOverloads constructor(
     private var flingRunnable: Runnable? = null
     private var zoomAnimator: ValueAnimator? = null
 
-    private fun radius(z: Float): Float = min(width, height) * 0.46f * z
+    private fun radius(z: Float): Float {
+        // Bei geöffneter Seite unten zählt nur die sichtbare Höhe (siehe buildFrame).
+        val hEff = (height - bottomCoverPx.coerceAtLeast(0)).coerceAtLeast(0)
+        return min(width, hEff).coerceAtLeast(1) * GlobeGeometry.RADIUS_FACTOR * z
+    }
 
     private fun wrapLon(lon: Double): Double {
         var l = lon
@@ -819,26 +1199,45 @@ class WorldGlobeView @JvmOverloads constructor(
         animator.start()
     }
 
-    /** Animiertes Zentrieren auf einen Ort mit Zoomstufe (z. B. nach Tap auf eine Kachel). */
+    /**
+     * Animiertes Zentrieren auf einen Ort mit Zoomstufe (z. B. nach Tap auf
+     * eine Kachel der Rubbelkarte). Ist unten die halbhohe Seite offen, wird
+     * der Zoom über [GlobeGeometry.zoomForCover] kleiner gerechnet, damit die
+     * Region in den sichtbaren Streifen passt.
+     */
     fun zoomTo(lat: Double, lon: Double, targetZoom: Float, animate: Boolean = true) {
         userMoved = true
         cancelFling()
         val targetLat = lat.coerceIn(-85.0, 85.0)
         val targetLon = wrapLon(lon)
+        val toZoom = GlobeGeometry.zoomForCover(targetZoom, width, height, bottomCoverPx)
+            .coerceIn(minZoom, maxZoom)
         if (!animate) {
             zoomAnimator?.cancel()
             centerLat = targetLat
             centerLon = targetLon
-            zoom = targetZoom.coerceIn(minZoom, maxZoom)
+            zoom = toZoom
             notifyScale()
             scheduleRebuild()
             return
         }
-        animateTo(targetZoom, targetLat, targetLon, width / 2f, height / 2f, 500)
+        animateTo(toZoom, targetLat, targetLon, width / 2f, height / 2f, 500)
     }
 
-    /** Zurück auf die Weltansicht (Szenen-Mittelpunkt, Zoom 1). */
+    /**
+     * Zurück auf die Weltansicht (Zoom 1). Im Rubbelkarten-Modus zentriert die
+     * Kugel auf die besuchten Länder, sonst auf den Szenen-Mittelpunkt.
+     */
     fun resetToWorld() {
+        capitalMarker = null
+        if (scratchMode) {
+            val center = RubbelkarteStats.centerOf(countries, visitedIso2)
+            if (center != null) {
+                // centerOf liefert (lon, lat).
+                zoomTo(center.second, center.first, 1f)
+                return
+            }
+        }
         val f = scene.focus
         zoomTo(f?.lat?.coerceIn(-35.0, 35.0) ?: 45.0, f?.lon ?: 15.0, 1f)
     }
@@ -994,20 +1393,39 @@ class WorldGlobeView @JvmOverloads constructor(
     }
 
     private companion object {
-        /** Basis-Routenbreite in dp (die Ansichts-Skala multipliziert drauf). */
-        const val ROUTE_BASE_WIDTH_DP = 3.2f
+        /** Feste Routenbreite in dp (unabhängig von Bogenanzahl und Auswahl). */
+        const val ROUTE_BASE_WIDTH_DP = 2f
+        /** Feste Routen-Deckkraft (normal und bei Badge-Auswahl). */
+        const val ROUTE_ALPHA = 0.80f
+        /** Schriftgroesse der Dreilettercode-Badges in sp. */
+        const val BADGE_TEXT_SP = 8f
+        /** Badge, der immer über allen anderen gezeichnet wird (Homebase-Hub). */
+        const val TOP_BADGE = "BER"
         /** Maximale Punkte pro Land-Path (Skia-Vertex-Limit ~65535 pro Mesh). */
         const val MAX_PATH_POINTS = 8192
         /** Radius des Standort-Punkts bei Städten/Hauptstädten in dp. */
         const val LABEL_DOT_RADIUS_DP = 2.2f
-        /** Satellitenbild-Textur (Blue Marble, equirektangular, 2048x1024). */
-        const val SATELLITE_ASSET = "globe/earth_satellite_2048.jpg"
-        /** Mesh-Auflösung des Satellitenbilds (Quads). */
-        const val SAT_MESH_W = 96
-        const val SAT_MESH_H = 48
+        /** Satellitenbild-Textur (Blue Marble, equirektangular, 4096x2048). */
+        const val SATELLITE_ASSET = "globe/earth_satellite_4096.jpg"
+        /**
+         * Mesh-Auflösung des Satellitenbilds (Quads). Fein genug, dass beim
+         * Zoomen auf ein Land die Textur nicht zwischen den Quads weichzeichnet.
+         */
+        const val SAT_MESH_W = 256
+        const val SAT_MESH_H = 128
         /** Deckkraft der nicht verbundenen Badges bei Auswahl (deutlich gedimmt). */
         const val MUTED_BADGE_FILL_ALPHA = 70
         const val MUTED_BADGE_RING_ALPHA = 60
-        const val MUTED_BADGE_TEXT_ALPHA = 150
+        /** Dreilettercode-Texte immer voll deckend, auch bei gedimmten Badges. */
+        const val MUTED_BADGE_TEXT_ALPHA = 255
+        /** Rubbelkarte: Deckkraft der schwachen Füllung aktiver Länder/Staaten. */
+        const val STATE_MUTED_ALPHA = 50
+        /** Rubbelkarte: Deckkraft der feinen Staatengrenzen. */
+        const val STATE_BORDER_ALPHA = 200
+        /** Rubbelkarte: Deckkraft der Hervorhebung (Linie/Glow) in Primärfarbe. */
+        const val HIGHLIGHT_ALPHA = 230
+        const val HIGHLIGHT_GLOW_ALPHA = 70
+        /** Rubbelkarte: Deckkraft des Halos um den Hauptstadt-Marker. */
+        const val CAPITAL_HALO_ALPHA = 190
     }
 }
