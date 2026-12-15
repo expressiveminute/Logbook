@@ -420,11 +420,18 @@ class EntryListAdapter(
         // Achievement-Medaille rechts neben der Reiseart, wenn der Flug einen
         // Erfolg ausgelöst hat: der Pokal der Achievements-Kachel (fixes Icon),
         // die Titel aller ausgelösten Erfolge stehen in der Description.
+        // Der Pokal steht in der Akzentfarbe des aktiven Schemas
+        // ([AirlineSchemes.accentColor], bei LH das typische Gold #FF996800 -
+        // derselbe Ton wie die Monatsüberschriften), nicht im blasseren
+        // Theme-Primär des Dark Mode.
         val medals = entry.id?.let { achievementMedals[it] }
         if (medals.isNullOrEmpty()) {
             item.ivAchievementMedal.visibility = View.GONE
         } else {
             item.ivAchievementMedal.visibility = View.VISIBLE
+            item.ivAchievementMedal.imageTintList = ColorStateList.valueOf(
+                AirlineSchemes.accentColor(context)
+            )
             item.ivAchievementMedal.contentDescription = context.getString(
                 R.string.entry_achievement_medal_desc,
                 medals.joinToString(", ") { it.title(context) }
