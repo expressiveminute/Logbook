@@ -454,8 +454,9 @@
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
-            <!-- Sitzplatz: nur bei Reiseart Privat mit ausgewählter Reiseklasse.
-                 Eingabe wie "1A", "24D" oder "12F". Gleicher Aufbau wie die
+            <!-- Sitzplatz: bei Privat, Dienstreise, Deadhead und Ferry mit
+                 ausgewählter Reiseklasse. Eingabe wie "1A", "24D" oder "12F".
+                 Gleicher Aufbau wie die
                  übrigen Eingabefelder (InputTile mit schwebender Beschriftung),
                  aber nur halbe Breite und rechts buendig mit den anderen Kacheln
                  (die linke Haelfte bleibt leer). -->

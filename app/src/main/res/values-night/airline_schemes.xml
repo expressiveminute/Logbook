@@ -6,8 +6,8 @@ Nach Aenderung an den Airline-Farben das Skript neu laufen lassen. -->
          Nacht-Modus ab; Marken- und Kachelfarben gelten in beiden Modi. -->
 
     <!-- Lufthansa (LH) -->
-    <color name="airline_lh_primary">#FFFFDE99</color>
-    <color name="airline_lh_on_primary">#FF000000</color>
+    <color name="airline_lh_primary">#FF996800</color>
+    <color name="airline_lh_on_primary">#FFFFFFFF</color>
     <color name="airline_lh_primary_container">#FF996800</color>
     <color name="airline_lh_on_primary_container">#FFFFEFCC</color>
     <color name="airline_lh_secondary">#FF9FB4F9</color>

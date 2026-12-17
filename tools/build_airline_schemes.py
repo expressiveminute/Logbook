@@ -52,6 +52,13 @@ AIRLINES = [
     ("tp", "TP", "TAP Air Portugal",  "#BFD730", "#FFFFFF", "#EE1C24"),
 ]
 
+# Nacht-Primärfarbe pro Airline, falls sie vom Akzent abweichen soll.
+# LH behält im Nacht-Modus die Akzentfarbe #996800 (das typische LH-Gold) -
+# das aufgehellte Gold #FFFFDE99 darf im LH-Schema nicht mehr vorkommen.
+NIGHT_PRIMARY_OVERRIDE = {
+    "lh": "#996800",
+}
+
 BLACK = (0, 0, 0)
 WHITE = (255, 255, 255)
 
@@ -154,12 +161,18 @@ def day_roles(primary, accent):
     }
 
 
-def night_roles(primary, accent):
+def night_roles(key, primary, accent):
     """Nacht-Modus: helle Töne (L 0.80) als Flächen, dunkle Container
     (L 0.30) mit hellem Text (L 0.90). Sehr dunkle Akzente (z. B. Schwarz)
-    werden aufgehellt, sonst wären gefüllte Flächen unsichtbar."""
+    werden aufgehellt, sonst wären gefüllte Flächen unsichtbar. Per
+    NIGHT_PRIMARY_OVERRIDE kann eine Airline stattdessen den Akzent als
+    Nacht-Primär behalten (LH: #996800 statt aufgehelltem Gold)."""
     tertiary_base = desaturate(primary, 0.35)
-    primary_night = accent if lightness_of(accent) >= 0.75 else tone(accent, 0.80)
+    override = NIGHT_PRIMARY_OVERRIDE.get(key)
+    if override is not None:
+        primary_night = hex_to_rgb(override)
+    else:
+        primary_night = accent if lightness_of(accent) >= 0.75 else tone(accent, 0.80)
     return {
         "primary": primary_night,
         "on_primary": on_color(primary_night),
@@ -232,7 +245,7 @@ def build_night_xml():
              "         Nacht-Modus ab; Marken- und Kachelfarben gelten in beiden Modi. -->", ""]
     for key, code, name, p_hex, s_hex, a_hex in AIRLINES:
         primary, secondary, accent = hex_to_rgb(p_hex), hex_to_rgb(s_hex), hex_to_rgb(a_hex)
-        roles = night_roles(primary, accent)
+        roles = night_roles(key, primary, accent)
         # tileChartColor im Nacht-Modus: Sekundär gegen dunkle Oberfläche.
         tile_chart = ensure_contrast(secondary, (28, 27, 31))
         lines.append("    <!-- %s (%s) -->" % (name, code))

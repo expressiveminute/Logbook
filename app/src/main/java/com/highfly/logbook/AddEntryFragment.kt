@@ -321,6 +321,8 @@ class AddEntryFragment : LogbookFragment() {
             ContextCompat.getColor(requireContext(), R.color.type_deadhead_bg)
         )
         updateFlightLabels(deadheadLabels(), index)
+        // Deadhead/Ferry zeigen das Sitzplatz-Feld, Ground Transfer nicht.
+        refreshVisibility()
     }
 
     private fun flightTypeColorRes(index: Int): Int = when (index) {
@@ -339,7 +341,7 @@ class AddEntryFragment : LogbookFragment() {
         val isDeadhead = role.isCrew && selectedFlightTypeIndex == DEADHEAD_INDEX
         binding.deadheadSection.visibility = if (isDeadhead) View.VISIBLE else View.GONE
         if (isDeadhead && selectedDeadheadIndex == null) {
-            selectDeadheadType(0)
+            selectDeadheadType(DEADHEAD_DETAIL_DEADHEAD_INDEX)
         }
     }
 
@@ -786,7 +788,8 @@ class AddEntryFragment : LogbookFragment() {
         }
         if (classIndex != null) selectClass(classIndex)
 
-        // Sitzplatz eintragen (nur bei Privat mit Reiseklasse sichtbar).
+        // Sitzplatz eintragen (bei Privat, Dienstreise, Deadhead und Ferry mit
+        // Reiseklasse sichtbar).
         binding.etSeat.setText(entry.seat.orEmpty())
 
         // Mit Leerzeichen, damit das Kästchen wieder in beide Felder zerlegbar
@@ -1872,6 +1875,19 @@ private fun clearSuggestedRoute() {
     }
 
     /**
+     * Ob zur gewählten Reiseart das Sitzplatz-Feld gehört: bei Privat,
+     * Dienstreise, Deadhead und Ferry ja - bei On Duty und Ground Transfer
+     * nicht. Deadhead und Ferry teilen sich die oberste Kachel "Deadhead",
+     * die zweite Zeile (siehe [deadheadTiles]) legt die genaue Reiseart fest.
+     */
+    private fun showsSeatField(): Boolean = when (selectedFlightTypeIndex) {
+        PRIVATE_INDEX, DUTY_TRAVEL_INDEX -> true
+        DEADHEAD_INDEX ->
+            (selectedDeadheadIndex ?: DEADHEAD_DETAIL_DEADHEAD_INDEX) != DEADHEAD_DETAIL_GROUND_INDEX
+        else -> false
+    }
+
+    /**
      * Blendet die Abschnitte des Formulars. Pflicht ist nur die Reiseart in der
      * ersten Zeile, alles Weitere folgt daraus: Sobald eine Reiseart gewählt
      * ist, erscheinen die Reiseklassen und mit ihnen die Felder für
@@ -1888,10 +1904,10 @@ private fun clearSuggestedRoute() {
         binding.classSection.visibility = if (hasType) View.VISIBLE else View.GONE
         binding.detailsSection.visibility = if (hasType) View.VISIBLE else View.GONE
 
-        // Sitzplatz nur bei Privat mit ausgewählter Reiseklasse.
-        val isPrivate = selectedFlightTypeIndex == PRIVATE_INDEX
+        // Sitzplatz bei Privat, Dienstreise, Deadhead und Ferry - jeweils erst
+        // mit ausgewählter Reiseklasse (On Duty und Ground Transfer ohne).
         binding.seatSection.visibility =
-            if (isPrivate && selectedClassIndex != null) View.VISIBLE else View.GONE
+            if (showsSeatField() && selectedClassIndex != null) View.VISIBLE else View.GONE
 
         val revealAirports = hasType &&
             airline.isNotEmpty() && flightNumber.isNotEmpty() && date
@@ -1929,6 +1945,11 @@ private fun clearSuggestedRoute() {
         private const val DEADHEAD_INDEX = 2
         private const val DUTY_TRAVEL_INDEX = 3
         private const val CLASS_JUMP_INDEX = 4
+
+        /** Indizes der zweiten Zeile unter "Deadhead" (Reihenfolge in deadheadTiles). */
+        private const val DEADHEAD_DETAIL_DEADHEAD_INDEX = 0
+        private const val DEADHEAD_DETAIL_FERRY_INDEX = 1
+        private const val DEADHEAD_DETAIL_GROUND_INDEX = 2
 
         /** Maximal so viele Reisebuddy-Vorschläge zeigt das Popup über dem Feld. */
         private const val MAX_BUDDY_SUGGESTIONS = 5
@@ -1981,7 +2002,7 @@ private fun clearSuggestedRoute() {
     private fun selectedFlightType(): String? {
         val topLevelIndex = selectedFlightTypeIndex ?: return null
         if (topLevelIndex == DEADHEAD_INDEX) {
-            val detailIndex = selectedDeadheadIndex ?: 0
+            val detailIndex = selectedDeadheadIndex ?: DEADHEAD_DETAIL_DEADHEAD_INDEX
             return deadheadLabels()[detailIndex].text.toString()
         }
         return flightTypeLabelsByIndex()[topLevelIndex]?.text?.toString()
